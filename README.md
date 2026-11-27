@@ -132,7 +132,7 @@ O que conta como tempo:
 
 ### Ativar o registro
 
-Na gaveta (ou no ícone da barra de menus), clique em **Ativar registro de horas**. O app mostra o que vai mudar e, se você confirmar, faz o seguinte:
+Em **Ajustes › Registro de horas**, ligue **Hooks do Claude Code** (ou use o aviso da página Horas). O app mostra o que vai mudar e, se você confirmar, faz o seguinte:
 
 1. Faz backup do `settings.json` da pasta de cada conta (`settings.json.bak-usoclaude-…`).
 2. Acrescenta um hook do tipo `command` em cada evento, sem mexer nos hooks que já existem.
