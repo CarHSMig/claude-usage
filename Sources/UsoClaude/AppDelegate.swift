@@ -3,6 +3,7 @@ import Combine
 import SwiftUI
 @preconcurrency import UserNotifications
 import UsoClaudeCore
+import WidgetKit
 import os
 
 private let notifyLog = Logger(subsystem: "com.carlosmigon.usoclaude", category: "notifications")
@@ -81,7 +82,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             .store(in: &subscriptions)
         // Retrato para o CLI uso-claude (Atalhos/terminal), gravado ao fim de cada atualização.
         store.$refreshing.dropFirst().filter(\.isEmpty)
-            .sink { [weak self] _ in DispatchQueue.main.async { try? self?.store.statusSnapshot().write() } }
+            .sink { [weak self] _ in
+                DispatchQueue.main.async {
+                    try? self?.store.statusSnapshot().write()
+                    WidgetCenter.shared.reloadAllTimelines()
+                }
+            }
             .store(in: &subscriptions)
         prefs.$globalHotKey.sink { [weak self] on in DispatchQueue.main.async { self?.applyHotKey(on) } }.store(in: &subscriptions)
         prefs.$refreshInterval.dropFirst().sink { [weak self] in self?.store.refreshInterval = $0 }.store(in: &subscriptions)

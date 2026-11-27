@@ -15,6 +15,15 @@ cp "$BIN_DIR/UsoClaudeHook" "$APP/Contents/MacOS/uso-claude-hook"
 cp "$BIN_DIR/UsoClaudeCLI" "$APP/Contents/MacOS/uso-claude"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+# Widget (WidgetKit): o SwiftPM não gera extensões, então o .appex é montado aqui com swiftc e assinado
+# localmente (ad-hoc) com sandbox e leitura só da pasta de dados do app. Precisa vir antes da assinatura do app.
+APPEX="$APP/Contents/PlugIns/UsoClaudeWidget.appex"
+mkdir -p "$APPEX/Contents/MacOS"
+xcrun swiftc -O -parse-as-library -target "$(uname -m)-apple-macos14.0" -sdk "$(xcrun --show-sdk-path)" \
+    Widget/UsoClaudeWidget.swift -o "$APPEX/Contents/MacOS/UsoClaudeWidget"
+cp Widget/Info.plist "$APPEX/Contents/Info.plist"
+codesign --force -s - --entitlements Widget/Widget.entitlements "$APPEX"
+
 codesign --force -s - "$APP"
 echo "App gerado em: $APP"
 
