@@ -311,8 +311,7 @@ struct HoursView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         stackedBar(project.byAccount, scale: project.total / max(maxTotal, 1)).frame(width: barWidth)
                         Text("\(project.sessions.count)").dataFont(12.5, variant: variant).frame(width: 54, alignment: .trailing)
-                        Text(formatHoursShort(project.total)).dataFont(12.5, weight: .medium, variant: variant)
-                            .frame(width: 62, alignment: .trailing)
+                        hoursCell(project)
                     }
                     .foregroundStyle(palette.text)
                     .contentShape(Rectangle())
@@ -344,6 +343,24 @@ struct HoursView: View {
             alert.messageText = "Não foi possível salvar o CSV"
             alert.informativeText = error.localizedDescription
             alert.runModal()
+        }
+    }
+
+    /// Horas do projeto; na visão Semana com meta, "3h/20h" em âmbar se a meta deve estourar e vermelho se estourou.
+    @ViewBuilder private func hoursCell(_ project: ProjectRow) -> some View {
+        if kind == .week, let budget = prefs.projectBudgets[project.project], budget > 0 {
+            let status = budgetStatus(used: project.total, weeklyBudget: budget * 3600,
+                                      elapsedFraction: weekElapsedFraction(now: Date(), calendar: hours.calendar))
+            HStack(spacing: 0) {
+                Text(formatHoursShort(project.total)).dataFont(12.5, weight: .medium, variant: variant)
+                Text("/\(Int(budget))h").dataFont(11, variant: variant).foregroundStyle(palette.muted)
+            }
+            .foregroundStyle(status.fraction >= 1 ? palette.crit : status.projectedOver ? palette.warn : palette.text)
+            .frame(width: 62, alignment: .trailing)
+            .help(status.fraction >= 1 ? "Meta semanal estourada" : status.projectedOver ? "No ritmo da semana, a meta vai estourar" : "Dentro da meta semanal")
+        } else {
+            Text(formatHoursShort(project.total)).dataFont(12.5, weight: .medium, variant: variant)
+                .frame(width: 62, alignment: .trailing)
         }
     }
 

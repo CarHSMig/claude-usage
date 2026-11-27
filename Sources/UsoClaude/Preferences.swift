@@ -46,6 +46,8 @@ final class Preferences: ObservableObject {
     /// Índice da cor (em `Palette.series`) por conta e por projeto; sem entrada, vale a ordem / um índice estável.
     @Published var accountColors: [String: Int] { didSet { defaults.set(accountColors, forKey: "colors.accounts") } }
     @Published var projectColors: [String: Int] { didSet { defaults.set(projectColors, forKey: "colors.projects") } }
+    /// Meta semanal de horas por projeto (sem entrada = sem meta).
+    @Published var projectBudgets: [String: Double] { didSet { defaults.set(projectBudgets, forKey: "budgets.projects") } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -62,6 +64,7 @@ final class Preferences: ObservableObject {
         refreshInterval = interval > 0 ? interval : 150
         accountColors = defaults.dictionary(forKey: "colors.accounts") as? [String: Int] ?? [:]
         projectColors = defaults.dictionary(forKey: "colors.projects") as? [String: Int] ?? [:]
+        projectBudgets = defaults.dictionary(forKey: "budgets.projects") as? [String: Double] ?? [:]
     }
 
     func applyAppearance() {

@@ -200,3 +200,30 @@ public func heatLevel(_ seconds: TimeInterval, max: TimeInterval) -> Int {
     guard seconds > 0, max > 0 else { return 0 }
     return Swift.min(4, Swift.max(1, Int((seconds / max * 4).rounded(.up))))
 }
+
+/// Situação de um projeto diante da meta semanal de horas.
+public struct BudgetStatus: Equatable, Sendable {
+    /// Quanto da meta já foi usado (1 = meta atingida).
+    public let fraction: Double
+    /// No ritmo da semana até agora, a meta estoura antes do fim da semana.
+    public let projectedOver: Bool
+
+    public init(fraction: Double, projectedOver: Bool) {
+        self.fraction = fraction
+        self.projectedOver = projectedOver
+    }
+}
+
+/// `elapsedFraction` é quanto da semana já passou (0–1); abaixo de 5% conta como 5%, para a projeção não
+/// disparar com poucos minutos de semana.
+public func budgetStatus(used: TimeInterval, weeklyBudget: TimeInterval, elapsedFraction: Double) -> BudgetStatus {
+    guard weeklyBudget > 0 else { return BudgetStatus(fraction: 0, projectedOver: false) }
+    let projected = used / max(elapsedFraction, 0.05)
+    return BudgetStatus(fraction: used / weeklyBudget, projectedOver: projected > weeklyBudget)
+}
+
+/// Quanto da semana corrente (segundo o `calendar`) já passou, de 0 a 1.
+public func weekElapsedFraction(now: Date, calendar: Calendar) -> Double {
+    guard let week = calendar.dateInterval(of: .weekOfYear, for: now) else { return 1 }
+    return min(max(now.timeIntervalSince(week.start) / week.duration, 0), 1)
+}

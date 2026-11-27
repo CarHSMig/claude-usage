@@ -196,16 +196,25 @@ struct SettingsView: View {
     // MARK: Projetos
 
     private var projectsGroup: some View {
-        group("Cores dos projetos", footer: hours.listProjects.isEmpty ? "Os projetos aparecem aqui quando houver horas no período aberto em Horas." : nil) {
+        group("Projetos", footer: hours.listProjects.isEmpty ? "Os projetos aparecem aqui quando houver horas no período aberto em Horas."
+                                : "Meta: horas por semana; aparece na aba Horas, na visão Semana.") {
             ForEach(Array(hours.listProjects.prefix(12).enumerated()), id: \.element.id) { index, project in
                 PanelRow(first: index == 0) {
                     Dot(color: palette.series(prefs.projectColorIndex(project.project)), size: 9, square: true)
                     Text(project.project).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
                     Spacer()
                     swatches(selected: prefs.projectColorIndex(project.project)) { prefs.projectColors[project.project] = $0 }
+                    TextField("", value: budgetBinding(project.project), format: .number, prompt: Text("meta"))
+                        .textFieldStyle(.roundedBorder).frame(width: 52).controlSize(.small)
+                        .help("Meta semanal de horas (vazio = sem meta)")
                 }
             }
         }
+    }
+
+    private func budgetBinding(_ project: String) -> Binding<Double?> {
+        Binding(get: { prefs.projectBudgets[project] },
+                set: { prefs.projectBudgets[project] = ($0 ?? 0) > 0 ? $0 : nil })
     }
 
     private func swatches(selected: Int, onPick: @escaping (Int) -> Void) -> some View {
