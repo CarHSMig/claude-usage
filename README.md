@@ -8,16 +8,21 @@ Feito para quem alterna entre uma ou mais contas do Claude Code (por exemplo, pe
 
 ## O que ele faz
 
-- **Limites das contas, lado a lado.** Dois anéis por conta (sessão e semana), com o horário em que cada limite renova. A conta com mais folga ganha um contorno verde.
-- **Ícone no Dock ao vivo.** O ícone do app mostra só a **conta indicada para uso**, com os anéis de sessão e de semana. Dá para deixá-lo fixo no Dock.
-- **Avisos do macOS.** Notificação quando uma conta passa de 80% na sessão ou na semana, e quando o limite renova ("conta liberada"), já indicando a outra conta com folga.
-- **Previsão de consumo.** Com o ritmo da última hora, o quadro da conta mostra em laranja "acaba ~16:20" quando a sessão deve esgotar antes de renovar. A previsão aparece depois de uns 10 minutos de leituras e some se o uso para.
-- **Quem está logado em cada pasta.** Embaixo do nome da conta aparece o e-mail e o plano (Max/Pro). Se duas pastas estiverem logadas na **mesma** conta do Claude, elas aparecem numa coluna só (ex.: "claude + proteo"), porque o uso delas é o mesmo e não soma; as horas de IA continuam separadas por pasta.
-- **Janela flutuante.** Arraste por qualquer parte; 📌 fixa na frente de todos os apps e em todas as Mesas; arrastar as bordas ou cantos **redimensiona com zoom** (textos e anéis crescem juntos, de 0,8× a 2,5×).
-- **Horas de IA** por conta, projeto e sessão, em gráficos por hora ou por dia.
-- **Notas do dia**: um checklist contínuo, com histórico dos dias anteriores.
-- **Atualização automática** a cada 2,5 minutos. Clique no quadro de uma conta para atualizar só ela; clique em outro ponto da janela para atualizar todas.
-- **Menu na barra de menus:** Mostrar/Ocultar janela, Atualizar agora, Tamanho original, Editar contas, ativar/desativar o registro de horas, enviar aviso de teste e Sair.
+- **Qual conta usar, numa frase.** O topo da Visão geral diz qual conta usar agora e avisa se alguma vai esgotar a sessão ("proteo deve esgotar por volta de 15:05. Use claude, com 62% livres"). A conta prevista para esgotar antes de renovar não é indicada.
+- **Limites das contas.** Cada conta mostra a sessão (5 h) e a semana em barras finas, com a marca do limite de aviso, o horário de renovação e uma trilha da sessão. Âmbar acima do limite de aviso, vermelho a partir de 90%.
+- **Previsão de consumo.** Com o ritmo da última hora, a barra hachura em vermelho o que ainda vai ser consumido e mostra "Esgota ~16:20". Aparece depois de uns 10 minutos de leituras.
+- **Dois estilos e modo compacto.** Grafite (barra lateral, cores por conta) ou Relatório (abas, preto e branco, números monoespaçados), em tema claro ou escuro; o modo compacto (300 pt) mostra só as contas, para deixar fixo num canto.
+- **Barra de menus e Dock.** Ao lado do ícone, quanto resta da conta indicada ("62%"); o menu lista o uso de cada conta. O ícone do Dock mostra a conta indicada ao vivo.
+- **Widget.** Na mesa ou na Central de Notificações, a conta indicada (pequeno) ou todas as contas (médio).
+- **Avisos do macOS.** Ao passar do limite de aviso (80% por padrão), antes de a sessão esgotar (15 min a 1 h antes, pela previsão) e quando um limite renova, já indicando a outra conta com folga.
+- **Horas de IA** por conta, projeto e sessão: gráfico com escala e detalhe ao passar o mouse, comparação com o período anterior, tabela ordenável, metas semanais por projeto, mapa de calor dos últimos 12 meses e exportação em CSV.
+- **Trabalho ou pessoal.** Marque contas e projetos; o app avisa quando um projeto de trabalho usou a conta pessoal (ou o contrário).
+- **Notas do dia**: checklist contínua com histórico; itens com `#projeto` aparecem na linha do projeto em Horas; o **Resumo do dia** gera um Markdown pronto para a daily.
+- **Usar esta conta.** Botão direito no cartão da conta (ou menu da barra › Usar conta no Terminal): abre o Terminal já com a conta ou copia o `export CLAUDE_CONFIG_DIR=…`.
+- **Atalhos e terminal.** O comando `uso-claude` (dentro do app) imprime o resumo, `--json` ou só a conta `recomendada`, para usar no app Atalhos com "Executar script de shell".
+- **Atalho global ⌥⌘U** para mostrar ou ocultar a janela de qualquer app.
+- **Ajustes no app:** contas (com seletor de pasta, grava o `accounts.json`), cores de contas e projetos, metas, rótulos, avisos, registro de horas, estilo, aparência, barra de menus, intervalo de atualização, fixar na frente e abrir ao iniciar sessão.
+- **Atualização automática** a cada 2,5 minutos (configurável). Clique no cartão de uma conta para atualizar só ela.
 
 ## Requisitos
 
@@ -81,21 +86,35 @@ Se aparecer **"abra o Claude Code nessa conta"**, o login daquela conta venceu. 
 ## Como usar
 
 1. Abra o **Uso Claude**. A janela aparece e o ícone entra no Dock e na barra de menus.
-2. Leia os anéis: sessão (janela de 5 h) em cima, semana embaixo. Verde, amarelo e vermelho indicam a folga que resta. O contorno verde marca a conta mais livre.
-3. Para deixar sempre à vista, clique em 📌, ou fixe o ícone no Dock (próxima seção).
-4. Para ver horas e notas, clique em **▾ Horas · Notas**.
+2. Leia a frase do topo e as barras de cada conta. O selo **Indicada** marca a conta para usar agora.
+3. Para deixar sempre à vista, clique no alfinete (ou ative **Ajustes › Janela › Fixar na frente**) e use o modo compacto. **⌥⌘U** mostra ou oculta a janela de qualquer app; **⌘,** abre os Ajustes.
+4. Horas, Notas e Ajustes ficam na barra lateral (Grafite) ou nas abas (Relatório).
 
 ### Ícone no Dock
 
-O ícone do app no Dock mostra os números ao vivo da **conta indicada para uso**: o nome dela em verde e os anéis de sessão e de semana. Para deixá-lo fixo, com o app aberto clique com o botão direito no ícone › Opções › **Manter no Dock**. Com o app fechado, o Dock mostra o ícone estático (`Resources/AppIcon.icns`, gerado por `swift scripts/make-icon.swift`). Clicar no ícone traz a janela completa para a frente.
+O ícone do app no Dock mostra os números ao vivo da **conta indicada para uso**: o nome dela, quanto resta da sessão e as barras de sessão e de semana. Para deixá-lo fixo, com o app aberto clique com o botão direito no ícone › Opções › **Manter no Dock**. Com o app fechado, o Dock mostra o ícone estático (`Resources/AppIcon.icns`, gerado por `swift scripts/make-icon.swift`). Clicar no ícone traz a janela completa para a frente.
 
 ### Abrir ao ligar o Mac
 
-Ajustes do Sistema › Geral › Itens de Início › em "Abrir ao iniciar sessão", clique em **+** e escolha **Uso Claude** em Aplicativos. Para desligar, selecione o app na lista e clique em **−**.
+Ative **Ajustes › Janela › Abrir ao iniciar sessão** (só funciona com o app instalado em Aplicativos).
+
+### Widget
+
+Clique com o botão direito na mesa › **Editar Widgets** e procure **Uso Claude**. O widget lê os números que o app grava a cada atualização, então o app precisa estar aberto. Ele é assinado localmente (sem conta de desenvolvedor da Apple); se não aparecer na galeria, abra o app instalado uma vez e tente de novo.
+
+### Atalhos e terminal
+
+```bash
+"/Applications/Uso Claude.app/Contents/MacOS/uso-claude"              # resumo
+"/Applications/Uso Claude.app/Contents/MacOS/uso-claude" --json       # dados completos
+"/Applications/Uso Claude.app/Contents/MacOS/uso-claude" recomendada  # só o nome da conta
+```
+
+Sem dados recentes (app fechado há mais de 15 minutos), o comando avisa e sai com código 1.
 
 ## Horas de IA
 
-O botão **▾ Horas · Notas** abre uma gaveta com as horas em que a **IA esteve executando**, por conta, projeto e sessão:
+A página **Horas de IA** mostra as horas em que a **IA esteve executando**, por conta, projeto e sessão:
 
 - **Dia:** das 00:00 às 23:59, com uma barra por hora.
 - **Semana, Mês e Período…:** uma barra por dia. As setas ‹ › voltam para períodos anteriores.
@@ -131,7 +150,7 @@ Limitações conhecidas:
 
 ## Notas
 
-Aba **Notas** na gaveta (botão "▾ Horas · Notas"): uma nota contínua em forma de checklist.
+A página **Notas** tem uma nota contínua em forma de checklist.
 
 - Cada linha é uma tarefa com checkbox; **Enter** cria a próxima, **Backspace** numa linha vazia apaga, ↑/↓ navegam.
   Texto longo quebra em várias linhas dentro do item.
@@ -153,6 +172,7 @@ Aba **Notas** na gaveta (botão "▾ Horas · Notas"): uma nota contínua em for
 ```bash
 swift test           # testes
 swift run UsoClaude  # roda sem montar o .app
+swift run UsoClaude --demo-shots /tmp/shots  # capturas de todas as telas com dados de demonstração
 ```
 
 O projeto também abre no Xcode: basta abrir a pasta (ou o `Package.swift`).
@@ -161,9 +181,12 @@ Estrutura:
 
 | Pasta | O que tem |
 |---|---|
-| `Sources/UsoClaude` | O app: janela, ícone do Dock, gaveta de horas, notas |
+| `Sources/UsoClaude` | O app: janela (Grafite/Relatório/compacto), páginas, Ajustes, Dock, barra de menus, atalho global |
 | `Sources/UsoClaudeCore` | Lógica sem interface: uso, contas e `accounts.json`, alertas, horas, notas (a parte testada) |
 | `Sources/UsoClaudeHook` | O `uso-claude-hook`, executado pelo Claude Code para registrar as horas |
+| `Sources/UsoClaudeCLI` | O `uso-claude`, para o terminal e o app Atalhos |
+| `Widget` | O widget (WidgetKit), compilado e assinado pelo `build-app.sh` |
+| `prototype` | Protótipos HTML da interface |
 | `Tests` | Testes do `UsoClaudeCore` |
 | `scripts` | `build-app.sh` (compila e instala) e `make-icon.swift` (gera o ícone) |
 | `docs` | Specs e planos de implementação |
