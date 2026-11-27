@@ -194,3 +194,9 @@ public func comparisonText(_ change: Double?) -> String {
     let value = Int(abs(change))
     return change >= 0 ? "+\(value)%" : "−\(value)%"
 }
+
+/// Nível do mapa de calor (0 = sem horas; 1–4 por quartis do dia com mais horas).
+public func heatLevel(_ seconds: TimeInterval, max: TimeInterval) -> Int {
+    guard seconds > 0, max > 0 else { return 0 }
+    return Swift.min(4, Swift.max(1, Int((seconds / max * 4).rounded(.up))))
+}

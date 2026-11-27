@@ -16,6 +16,7 @@ struct HoursView: View {
     @State private var customTo = Date()
     @State private var expanded: Set<String> = []
     @State private var selectedHours: Set<Int> = []
+    @AppStorage("hoursHeatmapOpen") private var heatmapOpen = true
     @State private var sort: (key: SortKey, ascending: Bool) = (.hours, false)
 
     enum SortKey { case name, sessions, hours }
@@ -25,7 +26,18 @@ struct HoursView: View {
     /// Coluna "Por conta": mais estreita no Relatório, para o nome do projeto caber.
     private var barWidth: CGFloat { variant == .report ? 96 : 150 }
 
+    @State private var contentHeight: CGFloat = 400
+
     var body: some View {
+        // A página cresce com o conteúdo até 640 pt; daí em diante rola, para a janela não passar da tela.
+        ScrollView {
+            content.onGeometryChange(for: CGFloat.self, of: \.size.height) { contentHeight = $0 }
+        }
+        .scrollIndicators(.automatic)
+        .frame(height: min(contentHeight, 640))
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
             toolbar.padding(.bottom, 14)
             if let report = hours.report {
@@ -54,6 +66,7 @@ struct HoursView: View {
             } else {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding(.vertical, 30)
             }
+            if !hours.yearBuckets.isEmpty { heatmapSection.padding(.top, 14) }
             if hours.importing {
                 Text("Importando histórico…").font(.system(size: 11.5)).foregroundStyle(palette.muted).padding(.top, 8)
             }
@@ -128,6 +141,32 @@ struct HoursView: View {
         case .custom: "de IA executando · média de \(formatHours(report.averagePerDay)) por dia"
         default: "de IA executando no período"
         }
+    }
+
+    // MARK: Mapa de calor
+
+    private var heatmapSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button { heatmapOpen.toggle() } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
+                        .rotationEffect(.degrees(heatmapOpen ? 90 : 0))
+                    Text("Últimos 12 meses").font(.system(size: 12, weight: .semibold))
+                    Spacer()
+                }
+                .foregroundStyle(palette.text2)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if heatmapOpen {
+                HeatmapView(buckets: hours.yearBuckets, calendar: hours.calendar) { day in
+                    kindRaw = HoursStore.PeriodKind.day.rawValue
+                    hours.period = .day(day)
+                }
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(RoundedRectangle(cornerRadius: palette.radius).stroke(palette.line))
     }
 
     // MARK: Gráfico
@@ -207,7 +246,6 @@ struct HoursView: View {
     private func table(_ projects: [ProjectRow]) -> some View {
         let rows = sorted(projects)
         let maxTotal = rows.map(\.total).max() ?? 1
-        let visibleRows = rows.reduce(0) { $0 + 1 + (expanded.contains($1.project) ? $1.sessions.count : 0) }
         return VStack(spacing: 0) {
             HStack(spacing: 8) {
                 header("Projeto", .name).frame(maxWidth: .infinity, alignment: .leading)
@@ -218,22 +256,19 @@ struct HoursView: View {
             .font(.system(size: 11.5, weight: .medium)).foregroundStyle(palette.muted)
             .padding(.horizontal, 8).padding(.vertical, 6)
             Rectangle().fill(palette.line).frame(height: 1)
-            ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(rows) { project in
-                        projectRow(project, maxTotal: maxTotal)
-                        if expanded.contains(project.project) {
-                            ForEach(project.sessions) { session in sessionRow(session) }
-                        }
-                    }
-                    if rows.isEmpty {
-                        Text("Nenhuma hora de IA neste período.")
-                            .font(.system(size: 12.5)).foregroundStyle(palette.muted)
-                            .frame(maxWidth: .infinity).padding(.vertical, 22)
+            VStack(spacing: 0) {
+                ForEach(rows) { project in
+                    projectRow(project, maxTotal: maxTotal)
+                    if expanded.contains(project.project) {
+                        ForEach(project.sessions) { session in sessionRow(session) }
                     }
                 }
+                if rows.isEmpty {
+                    Text("Nenhuma hora de IA neste período.")
+                        .font(.system(size: 12.5)).foregroundStyle(palette.muted)
+                        .frame(maxWidth: .infinity).padding(.vertical, 22)
+                }
             }
-            .frame(height: min(CGFloat(max(visibleRows, 2)) * 37, 260))
         }
     }
 

@@ -10,6 +10,10 @@ public final class HoursStore: ObservableObject {
         didSet { Task { await reload() } }
     }
     @Published public private(set) var report: HoursReport?
+    /// Um balde por dia dos últimos 365 dias (com o filtro de contas e projetos), para o mapa de calor.
+    @Published public private(set) var yearBuckets: [Bucket] = []
+    private var lastYearScan: (date: Date, filter: ReportFilter)?
+    private static let yearScanInterval: TimeInterval = 600
     /// Relatório do período anterior, com o mesmo filtro, para a comparação.
     @Published public private(set) var previousReport: HoursReport?
     @Published public private(set) var importing = false
@@ -102,6 +106,10 @@ public final class HoursStore: ObservableObject {
         let range = period.range(calendar: calendar)
         let previousPeriod = period.previous(calendar: calendar)
         let previousRange = previousPeriod.range(calendar: calendar)
+        let filter = self.filter
+        let scanYear = lastYearScan.map { $0.filter != filter || now.timeIntervalSince($0.date) > Self.yearScanInterval } ?? true
+        let yearPeriod = ReportPeriod.custom(calendar.date(byAdding: .day, value: -364, to: now)!, now)
+        let yearRange = yearPeriod.range(calendar: calendar)
         let fetched = await Task.detached {
             let ingestor = EventIngestor(db: db, eventsDir: eventsDir)
             for label in labels { ingestor.ingest(account: label, now: now) }
@@ -114,7 +122,8 @@ public final class HoursStore: ObservableObject {
                 }
             }
             return (db.intervals(from: range.start, to: range.end, now: now),
-                    db.intervals(from: previousRange.start, to: previousRange.end, now: now))
+                    db.intervals(from: previousRange.start, to: previousRange.end, now: now),
+                    scanYear ? db.intervals(from: yearRange.start, to: yearRange.end, now: now) : nil)
         }.value
         let intervals = fetched.0
         let report = makeReport(filter.applying(intervals), period: period, now: now, calendar: calendar)
@@ -122,6 +131,10 @@ public final class HoursStore: ObservableObject {
                               now: now, calendar: calendar).projects
         sessionTitles = db.sessionTitles(list.flatMap { $0.sessions.map(\.sessionId) })
         self.report = report
+        if let year = fetched.2 {
+            yearBuckets = makeReport(filter.applying(year), period: yearPeriod, now: now, calendar: calendar).buckets
+            lastYearScan = (now, filter)
+        }
         previousReport = makeReport(filter.applying(fetched.1), period: previousPeriod, now: now, calendar: calendar)
         listProjects = list
     }
