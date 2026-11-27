@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     private var panel: FloatingPanel!
     private var dockIcon: DockIcon!
     private var statusItem: NSStatusItem!
+    private var accountsWatch: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         panel = FloatingPanel()
@@ -218,16 +219,76 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         }
     }
 
-    /// Abre o `accounts.json` no editor de texto; as contas são lidas só na abertura do app.
+    /// Abre o `accounts.json` no editor de texto. As contas são lidas só na abertura do app, então,
+    /// quando o arquivo é salvo, o app oferece reabrir (em vez de um alerta por cima do editor na hora).
     @objc private func editAccounts() {
         let editor = URL(fileURLWithPath: "/System/Applications/TextEdit.app")
         NSWorkspace.shared.open([AccountConfig.file], withApplicationAt: editor,
                                 configuration: NSWorkspace.OpenConfiguration())
+        watchAccountsFile()
+    }
+
+    private func accountsFileDate() -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: AccountConfig.file.path))?[.modificationDate] as? Date
+    }
+
+    /// Confere a cada 2 s, por até 1 h, se o arquivo foi salvo. Verificar a data resiste ao TextEdit,
+    /// que salva trocando o arquivo inteiro.
+    private func watchAccountsFile() {
+        accountsWatch?.invalidate()
+        let initial = accountsFileDate()
+        let started = Date()
+        accountsWatch = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if Date().timeIntervalSince(started) > 3600 { return self.stopWatchingAccounts() }
+                guard self.accountsFileDate() != initial else { return }
+                self.stopWatchingAccounts()
+                self.accountsFileSaved()
+            }
+        }
+    }
+
+    private func stopWatchingAccounts() {
+        accountsWatch?.invalidate()
+        accountsWatch = nil
+    }
+
+    private func accountsFileSaved() {
         let alert = NSAlert()
-        alert.messageText = "Editar contas"
-        alert.informativeText = "Cada conta é uma pasta de configuração do Claude Code. Salve o arquivo e reabra o Uso Claude "
-            + "para as mudanças valerem."
-        alert.runModal()
+        do {
+            let accounts = try AccountConfig.parse(Data(contentsOf: AccountConfig.file), home: NSHomeDirectory())
+            alert.messageText = "Contas alteradas"
+            alert.informativeText = "Reabrir o Uso Claude agora para usar as contas "
+                + accounts.map(\.label).joined(separator: ", ") + "?"
+            alert.addButton(withTitle: "Reabrir agora")
+            alert.addButton(withTitle: "Depois")
+            NSApp.activate()
+            if alert.runModal() == .alertFirstButtonReturn { relaunch() }
+        } catch {
+            alert.messageText = "Arquivo de contas com problema"
+            alert.informativeText = ((error as? AccountConfigError)?.message ?? error.localizedDescription)
+                + ".\nCorrija e salve de novo; o app continua com as contas atuais."
+            NSApp.activate()
+            alert.runModal()
+            watchAccountsFile()
+        }
+    }
+
+    /// Abre uma nova cópia do app depois que esta fecha. Rodando fora do `.app` (`swift run`), só explica.
+    private func relaunch() {
+        let bundle = Bundle.main.bundlePath
+        guard bundle.hasSuffix(".app") else {
+            let alert = NSAlert()
+            alert.messageText = "Feche e abra o app de novo para usar as novas contas."
+            alert.runModal()
+            return
+        }
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/sh")
+        task.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", bundle]
+        try? task.run()
+        NSApp.terminate(nil)
     }
 
     private func explainAccountsFile(_ warning: String) {
