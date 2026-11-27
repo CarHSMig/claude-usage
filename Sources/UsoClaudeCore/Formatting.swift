@@ -17,3 +17,12 @@ public func weeklyResetText(_ resetsAt: Date?, calendar: Calendar = .current) ->
     formatter.dateFormat = "EEE HH:mm"
     return formatter.string(from: resetsAt).replacingOccurrences(of: ".", with: "").lowercased()
 }
+
+/// Hora do dia no formato "16:20".
+public func clockText(_ date: Date, calendar: Calendar = .current) -> String {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "pt_BR")
+    formatter.timeZone = calendar.timeZone
+    formatter.dateFormat = "HH:mm"
+    return formatter.string(from: date)
+}
