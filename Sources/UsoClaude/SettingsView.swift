@@ -277,6 +277,15 @@ struct SettingsView: View {
                 Segmented(options: AppearancePref.allCases.map { ($0, $0.title) }, selection: $prefs.appearance)
             }
             PanelRow {
+                label("Barra de menus", "O que aparece ao lado do ícone, para a conta indicada")
+                Picker("", selection: $prefs.menuBarDisplay) {
+                    Text("Só o ícone").tag(MenuBarDisplay.icon)
+                    Text("Sessão livre").tag(MenuBarDisplay.session)
+                    Text("Sessão · semana").tag(MenuBarDisplay.sessionAndWeek)
+                }
+                .labelsHidden().fixedSize().controlSize(.small)
+            }
+            PanelRow {
                 label("Fixar na frente", "Em todos os apps e em todas as Mesas")
                 Toggle("", isOn: Binding(get: { pin.isPinned }, set: { if $0 != pin.isPinned { actions.togglePin() } }))
                     .toggleStyle(.switch).labelsHidden().controlSize(.small)

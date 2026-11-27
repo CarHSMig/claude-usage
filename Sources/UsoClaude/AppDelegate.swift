@@ -44,7 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         panel.orderFrontRegardless()
         dockIcon = DockIcon(store: store)
 
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.image = NSImage(systemSymbolName: "gauge.with.dots.needle.33percent",
                                            accessibilityDescription: "Uso Claude")
         let menu = NSMenu()
@@ -72,6 +72,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         mainMenu.addItem(editItem)
         NSApp.mainMenu = mainMenu
 
+        statusItem.button?.imagePosition = .imageLeading
+        Publishers.Merge4(store.$states.map { _ in () }, store.$identities.map { _ in () },
+                          prefs.$menuBarDisplay.map { _ in () }, prefs.$alertThreshold.map { _ in () })
+            // Os @Published emitem no willSet: atualiza na volta do run loop, já com os valores novos.
+            .sink { [weak self] in DispatchQueue.main.async { self?.updateStatusTitle() } }
+            .store(in: &subscriptions)
         prefs.$refreshInterval.dropFirst().sink { [weak self] in self?.store.refreshInterval = $0 }.store(in: &subscriptions)
 
         if let warning = Account.loaded.warning { explainAccountsFile(warning) }
@@ -113,6 +119,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         menu.addItem(withTitle: "Ajustes…", action: #selector(openSettings), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Sair", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    }
+
+    private func updateStatusTitle() {
+        let title = statusItemTitle(store: store, display: prefs.menuBarDisplay, threshold: prefs.alertThreshold)
+        statusItem.button?.attributedTitle = title ?? NSAttributedString(string: "")
     }
 
     @objc private func openSettings() {
