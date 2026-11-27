@@ -31,9 +31,10 @@ struct HoursDrawer: View {
             if kind == .custom {
                 HStack(spacing: 4) {
                     Text("de").foregroundStyle(Color(white: 0.6))
-                    DatePicker("", selection: $customFrom, displayedComponents: .date).labelsHidden()
+                    // Cada data limita a outra, para o início nunca ficar depois do fim.
+                    DatePicker("", selection: $customFrom, in: ...customTo, displayedComponents: .date).labelsHidden()
                     Text("até").foregroundStyle(Color(white: 0.6))
-                    DatePicker("", selection: $customTo, displayedComponents: .date).labelsHidden()
+                    DatePicker("", selection: $customTo, in: customFrom..., displayedComponents: .date).labelsHidden()
                 }
                 .font(.system(size: 11))
                 .controlSize(.small)
@@ -92,8 +93,22 @@ struct HoursDrawer: View {
         .foregroundStyle(.white)
         .padding(.horizontal, 12)
         .padding(.bottom, 12)
-        .onAppear { select(kind) }
+        .onAppear(perform: restorePeriod)
         .onChange(of: hours.period) { selectedHours = [] }
+    }
+
+    /// Ao reabrir a gaveta ou voltar da aba Notas, mantém o período que estava aberto (o store guarda);
+    /// só ajusta quando o tipo salvo (Dia/Semana/…) não bate com o período, como na abertura do app.
+    private func restorePeriod() {
+        switch hours.period {
+        case .custom(let from, let to):
+            customFrom = from
+            customTo = to
+            if kind != .custom { select(kind) }
+        case .day: if kind != .day { select(kind) }
+        case .week: if kind != .week { select(kind) }
+        case .month: if kind != .month { select(kind) }
+        }
     }
 
     private func select(_ newKind: HoursStore.PeriodKind) {
@@ -117,7 +132,9 @@ struct HoursDrawer: View {
 
     private func navButton(_ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).frame(width: 22, height: 18)
+            // Sem o contentShape, com o estilo .plain só o desenho da seta recebia o clique.
+            Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).frame(width: 26, height: 20)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .background(RoundedRectangle(cornerRadius: 5).fill(Color(white: 0.18)))
@@ -170,7 +187,7 @@ struct HoursDrawer: View {
                     Button("Todos os projetos") { hours.filter.projects = [] }
                 }
             } label: {
-                Text("Projetos").font(.system(size: 10))
+                Text("Projetos").font(.system(size: 10)).contentShape(Rectangle())
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
@@ -182,6 +199,7 @@ struct HoursDrawer: View {
                     .truncationMode(.tail)
                 Button { hours.filter = ReportFilter() } label: {
                     Image(systemName: "xmark.circle.fill").font(.system(size: 10))
+                        .frame(width: 18, height: 18).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .help("Limpar filtro")
@@ -199,6 +217,8 @@ struct HoursDrawer: View {
                         RoundedRectangle(cornerRadius: 2).fill(accountColor(label)).frame(width: 8, height: 8)
                         Text(label)
                     }
+                    .padding(.vertical, 3)
+                    .contentShape(Rectangle())
                     .opacity(hours.filter.accounts.isEmpty || hours.filter.accounts.contains(label) ? 1 : 0.35)
                 }
                 .buttonStyle(.plain)

@@ -40,12 +40,14 @@ final class ZoomState: ObservableObject {
 private struct ZoomedContent<Content: View>: View {
     @ObservedObject var zoom: ZoomState
     let content: Content
+    /// Avisa a janela quando o conteúdo muda de tamanho (ex.: chega uma linha nova), para ela acompanhar.
+    let onNaturalChange: @MainActor (CGSize) -> Void
     @State private var natural: CGSize?
 
     var body: some View {
         content
             .fixedSize()
-            .onGeometryChange(for: CGSize.self, of: \.size) { natural = $0 }
+            .onGeometryChange(for: CGSize.self, of: \.size) { natural = $0; onNaturalChange($0) }
             .scaleEffect(zoom.scale, anchor: .topLeading)
             .frame(width: natural.map { $0.width * zoom.scale }, height: natural.map { $0.height * zoom.scale },
                    alignment: .topLeading)
@@ -64,9 +66,11 @@ private struct ResizeEdges: OptionSet {
 /// Conteúdo da janela: hospeda a view SwiftUI e trata o arraste das bordas e cantos.
 /// Uma janela sem borda não tem as alças de redimensionar do macOS, então elas são feitas aqui.
 private final class ResizableContainer: NSView {
-    private static let band: CGFloat = 6
+    private static let band: CGFloat = 9
     /// Perto dos cantos a borda conta como canto.
-    private static let corner: CGFloat = 18
+    private static let corner: CGFloat = 24
+    /// Se o cursor de redimensionar está na tela, para voltar à seta ao sair da borda.
+    private var showingResizeCursor = false
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -115,11 +119,19 @@ private final class ResizableContainer: NSView {
     }
 
     override func mouseMoved(with event: NSEvent) {
-        cursor(for: edges(at: convert(event.locationInWindow, from: nil)))?.set()
+        if let cursor = cursor(for: edges(at: convert(event.locationInWindow, from: nil))) {
+            cursor.set()
+            showingResizeCursor = true
+        } else if showingResizeCursor {
+            // Sem isso o cursor de redimensionar ficava "grudado" depois de sair da borda.
+            NSCursor.arrow.set()
+            showingResizeCursor = false
+        }
     }
 
     override func mouseExited(with event: NSEvent) {
         NSCursor.arrow.set()
+        showingResizeCursor = false
     }
 
     private func cursor(for edges: ResizeEdges) -> NSCursor? {
@@ -189,8 +201,20 @@ final class FloatingPanel: NSPanel {
 
     override var canBecomeKey: Bool { true }
 
+    /// Os controles do AppKit dentro do SwiftUI (campos de texto, abas segmentadas, menus) recusam o
+    /// "primeiro clique": com a janela fora de foco, esse clique só a tornava ativa e era preciso clicar de novo.
+    /// Tornando a janela principal do teclado antes de entregar o clique, ele já chega ao controle.
+    override func sendEvent(_ event: NSEvent) {
+        if [.leftMouseDown, .rightMouseDown].contains(event.type), !isKeyWindow {
+            makeKey()
+        }
+        super.sendEvent(event)
+    }
+
     func setContent<V: View>(_ view: V) {
-        let hosting = FirstMouseHostingView(rootView: ZoomedContent(zoom: zoom, content: view))
+        let hosting = FirstMouseHostingView(rootView: ZoomedContent(zoom: zoom, content: view) { [weak self] size in
+            self?.naturalSizeChanged(size)
+        })
         // Só o tamanho intrínseco: sem os limites mín./máx. que o NSHostingView imporia à janela.
         hosting.sizingOptions = [.intrinsicContentSize]
         hosting.autoresizingMask = [.width, .height]
@@ -207,7 +231,22 @@ final class FloatingPanel: NSPanel {
         let top = frame.maxY
         var newFrame = frameRect(forContentRect: NSRect(origin: frame.origin, size: size))
         newFrame.origin.y = top - newFrame.height
+        // Se crescer além da borda de baixo da tela (ex.: abrir a gaveta), sobe o suficiente para caber,
+        // sem passar da borda de cima.
+        if let visible = (screen ?? NSScreen.main)?.visibleFrame, newFrame.minY < visible.minY {
+            newFrame.origin.y = min(visible.minY, visible.maxY - newFrame.height)
+        }
         setFrame(newFrame, display: true)
+    }
+
+    /// O NSHostingView nem sempre avisa quando o conteúdo cresce depois da primeira medição;
+    /// por isso o tamanho natural medido pelo SwiftUI também ajusta a janela, já com o zoom aplicado.
+    private func naturalSizeChanged(_ size: CGSize) {
+        guard !isResizingByEdge else { return }
+        let scale = zoom.scale
+        DispatchQueue.main.async { [weak self] in
+            self?.fitContent(NSSize(width: size.width * scale, height: size.height * scale))
+        }
     }
 
     /// Volta ao tamanho original (zoom 1).
