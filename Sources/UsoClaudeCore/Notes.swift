@@ -231,3 +231,18 @@ public final class NotesStore: ObservableObject {
 
     public func goToday() { viewingDay = nil }
 }
+
+/// Itens pendentes por `#tag` (em minúsculas, sem o `#`). A tag é `#` seguido de letras, números, `-`, `_` ou `.`;
+/// pontos no fim (fim de frase) não fazem parte dela. Cabeçalhos, observações e itens feitos ficam de fora.
+public func noteTags(_ lines: [NoteLine]) -> [String: [NoteLine]] {
+    var result: [String: [NoteLine]] = [:]
+    for line in lines where !line.done && noteLineKind(line.text) == .item {
+        var seen: Set<String> = []
+        for match in line.text.matches(of: /#([\p{L}\p{N}_.\-]+)/) {
+            let tag = String(match.1).trimmingCharacters(in: CharacterSet(charactersIn: ".")).lowercased()
+            guard !tag.isEmpty, seen.insert(tag).inserted else { continue }
+            result[tag, default: []].append(line)
+        }
+    }
+    return result
+}

@@ -9,6 +9,7 @@ struct HoursView: View {
     @Environment(\.variant) private var variant
     @ObservedObject var hours: HoursStore
     @ObservedObject var prefs: Preferences
+    @ObservedObject var notes: NotesStore
     let onActivateHooks: () -> Void
 
     @AppStorage("hoursPeriodKind") private var kindRaw = HoursStore.PeriodKind.day.rawValue
@@ -307,6 +308,12 @@ struct HoursView: View {
                             Dot(color: palette.series(prefs.projectColorIndex(project.project)), size: 8, square: true)
                             Text(project.project).font(.system(size: 12.5, weight: .medium)).foregroundStyle(palette.text)
                                 .lineLimit(1).truncationMode(.tail)
+                            if let tagged = noteTags(notes.lines)[project.project.lowercased()] {
+                                Text("\(tagged.count) \(tagged.count == 1 ? "nota" : "notas")")
+                                    .font(.system(size: 11)).foregroundStyle(palette.muted)
+                                    .help(tagged.map { "• " + $0.text }.joined(separator: "\n"))
+                                    .fixedSize()
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         stackedBar(project.byAccount, scale: project.total / max(maxTotal, 1)).frame(width: barWidth)

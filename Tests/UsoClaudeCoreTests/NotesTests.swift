@@ -111,3 +111,18 @@ private func line(_ text: String, done: Bool = false) -> NoteLine { NoteLine(tex
     let reloaded = NotesStore(db: try NotesDB(url: url), calendar: cal, now: { now })
     #expect(reloaded.lines.map(\.text) == ["Proteo:", "Responder Ana", "Novo"])
 }
+
+@Test func noteTagsCaseInsensitive() {
+    let lines = [NoteLine(text: "revisar #Proteo"), NoteLine(text: "subir build #proteo")]
+    #expect(noteTags(lines)["proteo"]?.count == 2)
+}
+
+@Test func noteTagsSkipDoneAndHeadings() {
+    let lines = [NoteLine(text: "feito #proteo", done: true), NoteLine(text: "Projeto #proteo:"), NoteLine(text: "- obs #proteo")]
+    #expect(noteTags(lines).isEmpty)
+}
+
+@Test func noteTagsAllowsDashesAndDots() {
+    let tags = noteTags([NoteLine(text: "ajustar #usage-tokens e #site.v2, depois #a_b")])
+    #expect(Set(tags.keys) == ["usage-tokens", "site.v2", "a_b"])
+}

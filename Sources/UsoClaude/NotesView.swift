@@ -56,7 +56,7 @@ struct NotesView: View {
             HStack {
                 Text("\(counts.pending) \(counts.pending == 1 ? "pendente" : "pendentes") · \(counts.done) \(counts.done == 1 ? "concluída" : "concluídas")")
                 Spacer()
-                Text(readOnly ? "Dias anteriores ficam salvos como estavam." : "↩ novo item · “Título:” seção · “- ” observação")
+                Text(readOnly ? "Dias anteriores ficam salvos como estavam." : "↩ novo item · “Título:” seção · “- ” observação · #projeto")
             }
             .font(.system(size: 11.5))
             .foregroundStyle(palette.muted)
