@@ -75,7 +75,12 @@ public final class UsageStore: ObservableObject {
                 if isStale { stale[label] = usage } else { fresh[label] = usage }
             }
         }
-        return recommended(fresh.isEmpty ? stale : fresh)
+        return recommended(fresh.isEmpty ? stale : fresh, exhausting: exhaustingLabels())
+    }
+
+    /// Contas cuja sessão deve esgotar antes de renovar, no ritmo da última hora.
+    public func exhaustingLabels(now: Date = Date()) -> Set<String> {
+        Set(accounts.map(\.label).filter { sessionExhaustion(for: $0, now: now) != nil })
     }
 
     /// Se já houver uma atualização em andamento, espera por ela em vez de começar outra,
