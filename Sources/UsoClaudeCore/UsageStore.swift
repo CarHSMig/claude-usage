@@ -195,6 +195,9 @@ public final class UsageStore: ObservableObject {
         samples[label] = Array(list.suffix(Self.maxSamples))
     }
 
+    /// Leituras da sessão na janela atual, em ordem cronológica (a lista zera quando a sessão renova).
+    public func sessionSamples(for label: String) -> [UsageSample] { samples[label] ?? [] }
+
     /// Quando a sessão da conta acaba se o ritmo da última hora continuar; `nil` se dura até renovar ou faltam dados.
     public func sessionExhaustion(for label: String, now: Date = Date()) -> Date? {
         guard case .ok(let usage, false)? = states[label] else { return nil }

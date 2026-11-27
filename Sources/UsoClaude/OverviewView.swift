@@ -190,7 +190,8 @@ private struct AccountCard: View {
             let columns = compact || variant == .report
                 ? [GridItem(.flexible())] : [GridItem(.flexible(), spacing: 18), GridItem(.flexible())]
             LazyVGrid(columns: columns, alignment: .leading, spacing: compact ? 10 : 12) {
-                meter("Sessão (5 h)", usage.session.utilization, projected: exhaustion != nil && !stale) {
+                meter("Sessão (5 h)", usage.session.utilization, projected: exhaustion != nil && !stale,
+                      trail: compact ? [] : store.sessionSamples(for: main)) {
                     if let exhaustion, !stale {
                         Text("Esgota ~\(clockText(exhaustion))").foregroundStyle(palette.crit).fontWeight(.medium)
                         Spacer()
@@ -201,7 +202,7 @@ private struct AccountCard: View {
                         Text(resetClock(usage.session.resetsAt))
                     }
                 }
-                meter("Semana", usage.weekly.utilization, projected: false) {
+                meter("Semana", usage.weekly.utilization, projected: false, trail: []) {
                     Text("Renova \(weeklyResetText(usage.weekly.resetsAt))")
                     Spacer()
                 }
@@ -212,7 +213,7 @@ private struct AccountCard: View {
 
     private func resetClock(_ date: Date?) -> String { date.map { clockText($0) } ?? "—" }
 
-    private func meter<Foot: View>(_ title: String, _ utilization: Double, projected: Bool,
+    private func meter<Foot: View>(_ title: String, _ utilization: Double, projected: Bool, trail: [UsageSample],
                                    @ViewBuilder foot: () -> Foot) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 1) {
@@ -227,6 +228,7 @@ private struct AccountCard: View {
                 .font(.system(size: 11.5)).foregroundStyle(palette.muted)
                 .lineLimit(1)
                 .padding(.top, 2)
+            if trail.count >= 2 { UsageTrail(samples: trail, now: now).padding(.top, 2) }
         }
     }
 

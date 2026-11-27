@@ -76,6 +76,34 @@ private struct Hatch: Shape {
     }
 }
 
+// MARK: Trilha da sessão
+
+/// Linha fina com as leituras da sessão nas últimas 5 h: mostra se o consumo está acelerando ou parado.
+struct UsageTrail: View {
+    @Environment(\.palette) private var palette
+    let samples: [UsageSample]
+    let now: Date
+
+    private static let window: TimeInterval = 5 * 3600
+
+    var body: some View {
+        Canvas { context, size in
+            let start = now.addingTimeInterval(-Self.window)
+            let points = samples.filter { $0.date >= start }.map { sample in
+                CGPoint(x: size.width * sample.date.timeIntervalSince(start) / Self.window,
+                        y: size.height * (1 - min(max(sample.utilization, 0), 100) / 100))
+            }
+            guard points.count >= 2, let last = points.last else { return }
+            var path = Path()
+            path.addLines(points)
+            context.stroke(path, with: .color(palette.muted), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+            context.fill(Path(ellipseIn: CGRect(x: last.x - 2.5, y: last.y - 2.5, width: 5, height: 5)), with: .color(palette.text))
+        }
+        .frame(height: 22)
+        .accessibilityLabel("Trilha da sessão nas últimas 5 horas")
+    }
+}
+
 // MARK: Peças pequenas
 
 enum TagStyle { case neutral, ok, warn, crit }

@@ -267,3 +267,16 @@ private func usage(session: Double, resetsAt: Date? = nil) -> Usage {
     // Só valem as duas leituras da janela nova: 2 pontos em 10 min, bem abaixo do que esgota antes de renovar.
     #expect(store.sessionExhaustion(for: "a", now: t.addingTimeInterval(4300)) == nil)
 }
+
+@MainActor @Test func sessionSamplesResetWhenWindowRenews() async {
+    let source = FakeSource(credentials: ["a": valid("a")],
+                            results: ["a": [.success(usage(session: 10)), .success(usage(session: 14)), .success(usage(session: 2))]])
+    let store = UsageStore(accounts: [a], source: source)
+    let t = Date()
+    await store.refresh(now: t)
+    await store.refresh(now: t.addingTimeInterval(150))
+    #expect(store.sessionSamples(for: "a").map(\.utilization) == [10, 14])
+    await store.refresh(now: t.addingTimeInterval(300))
+    #expect(store.sessionSamples(for: "a").map(\.utilization) == [2])
+    #expect(store.sessionSamples(for: "zzz").isEmpty)
+}
