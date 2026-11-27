@@ -105,7 +105,10 @@ public final class HoursStore: ObservableObject {
         if scanTitles { lastTitleScan = now }
         let range = period.range(calendar: calendar)
         let previousPeriod = period.previous(calendar: calendar)
-        let previousRange = previousPeriod.range(calendar: calendar)
+        let previousFull = previousPeriod.range(calendar: calendar)
+        // Com o período atual em andamento, compara com o mesmo trecho do anterior (hoje até agora × ontem até a mesma hora).
+        let previousRange = (start: previousFull.start,
+                             end: comparablePreviousEnd(current: range, previous: previousFull, now: now))
         let filter = self.filter
         let scanYear = lastYearScan.map { $0.filter != filter || now.timeIntervalSince($0.date) > Self.yearScanInterval } ?? true
         let yearPeriod = ReportPeriod.custom(calendar.date(byAdding: .day, value: -364, to: now)!, now)
@@ -135,7 +138,12 @@ public final class HoursStore: ObservableObject {
             yearBuckets = makeReport(filter.applying(year), period: yearPeriod, now: now, calendar: calendar).buckets
             lastYearScan = (now, filter)
         }
-        previousReport = makeReport(filter.applying(fetched.1), period: previousPeriod, now: now, calendar: calendar)
+        let cut = previousRange.end
+        let previousIntervals = fetched.1.map {
+            StoredInterval(account: $0.account, sessionId: $0.sessionId, project: $0.project, start: $0.start,
+                           end: min($0.end ?? cut, cut), source: $0.source)
+        }
+        previousReport = makeReport(filter.applying(previousIntervals), period: previousPeriod, now: now, calendar: calendar)
         listProjects = list
     }
 

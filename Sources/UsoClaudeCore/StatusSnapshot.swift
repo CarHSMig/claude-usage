@@ -91,3 +91,40 @@ extension UsageStore {
         return StatusSnapshot(generatedAt: now, recommended: recommendedLabel.map { columnName(containing: $0) }, accounts: entries)
     }
 }
+
+/// O que o CLI imprime (saída padrão e de erro) e o código de saída.
+public struct CLIOutput: Equatable, Sendable {
+    public let stdout: String
+    public let stderr: String
+    public let exitCode: Int32
+
+    public init(stdout: String, stderr: String, exitCode: Int32) {
+        self.stdout = stdout
+        self.stderr = stderr
+        self.exitCode = exitCode
+    }
+}
+
+/// Modos do `uso-claude`: sem argumento (resumo), `--json` e `recomendada`. Os três recusam retrato ausente
+/// ou com mais de 15 min com a mesma mensagem e saída 1, para uma automação nunca agir sobre números velhos.
+public func cliOutput(arguments: [String], snapshot: StatusSnapshot?, now: Date) -> CLIOutput {
+    let summary = statusText(snapshot, now: now)
+    guard arguments.count <= 1, [nil, "--json", "recomendada"].contains(arguments.first) else {
+        return CLIOutput(stdout: "", stderr: "uso: uso-claude [--json | recomendada]\n", exitCode: 2)
+    }
+    guard summary.exitCode == 0, let snapshot else {
+        return CLIOutput(stdout: "", stderr: summary.text + "\n", exitCode: 1)
+    }
+    switch arguments.first {
+    case "--json":
+        guard let data = try? snapshot.encoded() else { return CLIOutput(stdout: "", stderr: "erro ao gerar JSON\n", exitCode: 1) }
+        return CLIOutput(stdout: String(decoding: data, as: UTF8.self) + "\n", stderr: "", exitCode: 0)
+    case "recomendada":
+        guard let pick = snapshot.recommended else {
+            return CLIOutput(stdout: "", stderr: "nenhuma conta com folga agora\n", exitCode: 1)
+        }
+        return CLIOutput(stdout: pick + "\n", stderr: "", exitCode: 0)
+    default:
+        return CLIOutput(stdout: summary.text + "\n", stderr: "", exitCode: 0)
+    }
+}

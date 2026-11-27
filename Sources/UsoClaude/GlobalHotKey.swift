@@ -5,8 +5,9 @@ import Foundation
 /// permissão de Acessibilidade. `init` devolve `nil` se o atalho já estiver registrado por outro app.
 @MainActor
 final class GlobalHotKey {
-    private var ref: EventHotKeyRef?
-    private var handlerRef: EventHandlerRef?
+    // nonisolated(unsafe): só o deinit (sem isolamento) lê; o objeto vive e morre na thread principal (AppDelegate).
+    nonisolated(unsafe) private var ref: EventHotKeyRef?
+    nonisolated(unsafe) private var handlerRef: EventHandlerRef?
     private let handler: () -> Void
 
     /// ⌥⌘U.
@@ -25,13 +26,14 @@ final class GlobalHotKey {
         }, 1, &spec, context, &handlerRef)
         guard installed == noErr else { return nil }
         let id = EventHotKeyID(signature: OSType(0x5543_4C44), id: 1) // "UCLD"
+        // Falha (atalho já em uso): o deinit roda mesmo num init que devolve nil e remove o handler uma única vez.
         guard RegisterEventHotKey(keyCode, modifiers, id, GetApplicationEventTarget(), 0, &ref) == noErr else {
-            if let handlerRef { RemoveEventHandler(handlerRef) }
+            ref = nil
             return nil
         }
     }
 
-    isolated deinit {
+    deinit {
         if let ref { UnregisterEventHotKey(ref) }
         if let handlerRef { RemoveEventHandler(handlerRef) }
     }

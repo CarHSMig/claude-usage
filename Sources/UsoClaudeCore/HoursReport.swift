@@ -261,3 +261,16 @@ public func tagMismatches(_ projects: [ProjectRow], accountTags: [String: UsageT
     }
     return found.sorted { $0.seconds > $1.seconds }
 }
+
+/// Quanto de um período já passou (0 antes de começar, 1 depois de terminar). Semana encerrada = 1: sem projeção.
+public func periodElapsedFraction(start: Date, end: Date, now: Date) -> Double {
+    guard end > start else { return 1 }
+    return min(max(now.timeIntervalSince(start) / end.timeIntervalSince(start), 0), 1)
+}
+
+/// Fim do trecho do período anterior usado na comparação: com o período atual em andamento, o anterior é cortado
+/// no mesmo ponto decorrido (hoje até 10h × ontem até 10h); com o atual já encerrado, vale o anterior inteiro.
+public func comparablePreviousEnd(current: (start: Date, end: Date), previous: (start: Date, end: Date), now: Date) -> Date {
+    guard now > current.start, now < current.end else { return previous.end }
+    return min(previous.start.addingTimeInterval(now.timeIntervalSince(current.start)), previous.end)
+}

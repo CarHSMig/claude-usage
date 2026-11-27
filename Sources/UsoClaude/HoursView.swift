@@ -50,7 +50,7 @@ struct HoursView: View {
                     if let previous = hours.previousReport, kind != .custom || previous.total > 0 {
                         Text("\(comparisonText(percentChange(report.total, previous.total))) \(previousLabel)")
                             .font(.system(size: 12)).foregroundStyle(palette.muted)
-                            .help("Período anterior: \(formatHours(previous.total))")
+                            .help("Período anterior até o mesmo ponto: \(formatHours(previous.total))")
                     }
                 }
                 chartBox(report).padding(.top, 10)
@@ -356,8 +356,10 @@ struct HoursView: View {
     /// Horas do projeto; na visão Semana com meta, "3h/20h" em âmbar se a meta deve estourar e vermelho se estourou.
     @ViewBuilder private func hoursCell(_ project: ProjectRow) -> some View {
         if kind == .week, let budget = prefs.projectBudgets[project.project], budget > 0 {
+            // Semana já encerrada conta como inteira: só "estourada", sem projeção pelo ritmo da semana atual.
+            let weekRange = hours.period.range(calendar: hours.calendar)
             let status = budgetStatus(used: project.total, weeklyBudget: budget * 3600,
-                                      elapsedFraction: weekElapsedFraction(now: Date(), calendar: hours.calendar))
+                                      elapsedFraction: periodElapsedFraction(start: weekRange.start, end: weekRange.end, now: Date()))
             HStack(spacing: 0) {
                 Text(formatHoursShort(project.total)).dataFont(12.5, weight: .medium, variant: variant)
                 Text("/\(Int(budget))h").dataFont(11, variant: variant).foregroundStyle(palette.muted)
