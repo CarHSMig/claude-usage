@@ -7,6 +7,7 @@ struct NotesView: View {
     @ObservedObject var notes: NotesStore
     @FocusState private var focused: UUID?
     @State private var keyMonitor: Any?
+    @State private var listHeight: CGFloat = 20
 
     private let rowHeight: CGFloat = 20
     private var readOnly: Bool { notes.viewingDay != nil }
@@ -23,14 +24,23 @@ struct NotesView: View {
                 navButton("chevron.right", enabled: notes.canGoNext) { notes.goNext() }
             }
 
-            ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
-                        row(line, index: index)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
+                            row(line, index: index).id(line.id)
+                        }
                     }
+                    // Itens longos quebram em várias linhas, então a altura vem do conteúdo medido, não da contagem.
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { listHeight = $0 }
+                }
+                .frame(height: min(max(listHeight, rowHeight), 320))
+                // Com a lista rolando, o item novo (Enter) ou o alcançado pelas setas fica à vista.
+                .onChange(of: focused) { _, id in
+                    guard let id else { return }
+                    DispatchQueue.main.async { proxy.scrollTo(id) }
                 }
             }
-            .frame(height: min(CGFloat(max(lines.count, 1)) * rowHeight, 320))
 
             let counts = noteCounts(lines)
             HStack {
@@ -67,35 +77,40 @@ struct NotesView: View {
 
     @ViewBuilder private func row(_ line: NoteLine, index: Int) -> some View {
         let kind = noteLineKind(line.text)
-        HStack(spacing: 7) {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
             switch kind {
             case .item:
                 Button { if !readOnly { edit(index) { $0.done.toggle() } } } label: {
                     Image(systemName: line.done ? "checkmark.square.fill" : "square")
                         .font(.system(size: 12))
                         .foregroundStyle(line.done ? Color(red: 0.30, green: 0.76, blue: 0.48) : Color(white: 0.5))
+                        .frame(width: 16)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .disabled(readOnly)
             case .remark, .heading:
-                Color.clear.frame(width: 12, height: 1)
+                Text(" ").frame(width: 16)
             }
 
             if readOnly {
-                Text(line.text).lineLimit(1).modifier(LineStyle(kind: kind, done: line.done))
-                Spacer(minLength: 0)
+                Text(line.text)
+                    .modifier(LineStyle(kind: kind, done: line.done))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
+                // Eixo vertical: o texto longo quebra linha em vez de rolar para o lado. Enter continua criando item.
                 TextField(index == 0 && notes.lines.count == 1 ? "Escreva uma tarefa e tecle Enter" : "",
-                          text: Binding(get: { line.text }, set: { text in edit(index) { $0.text = text } }))
+                          text: Binding(get: { line.text }, set: { text in edit(index) { $0.text = text } }),
+                          axis: .vertical)
                     .textFieldStyle(.plain)
                     .modifier(LineStyle(kind: kind, done: line.done))
                     .focused($focused, equals: line.id)
                     .onSubmit { insertLine(after: index) }
-                    .onKeyPress(.upArrow) { moveFocus(from: index, by: -1) }
-                    .onKeyPress(.downArrow) { moveFocus(from: index, by: 1) }
             }
         }
-        .frame(height: rowHeight)
+        .padding(.vertical, 2)
+        .frame(minHeight: rowHeight)
     }
 
     // MARK: Edição
@@ -115,15 +130,46 @@ struct NotesView: View {
         focused = new.id
     }
 
-    /// O campo em edição entrega o Backspace ao editor de texto do AppKit (`deleteBackward:`) antes do
-    /// `onKeyPress`, então a tecla é interceptada aqui, antes de chegar ao campo.
+    /// O campo em edição entrega Backspace e setas ao editor de texto do AppKit (`deleteBackward:`, `moveUp:`)
+    /// antes do `onKeyPress`, então as teclas são interceptadas aqui, antes de chegar ao campo.
     private func installBackspaceMonitor() {
         guard keyMonitor == nil else { return }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-            guard event.keyCode == 51, modifiers.isEmpty, !readOnly,
+            guard modifiers.isEmpty, !readOnly,
                   let id = focused, let index = notes.lines.firstIndex(where: { $0.id == id }) else { return event }
-            return removeIfEmpty(index) ? nil : event
+            switch event.keyCode {
+            case 51: return removeIfEmpty(index) ? nil : event
+            // ↑/↓ só pulam de item com o cursor na primeira/última linha; num item quebrado em várias
+            // linhas, antes disso andam dentro do texto.
+            case 126: return caretOnEdgeLine(top: true) && moveFocus(from: index, by: -1) ? nil : event
+            case 125: return caretOnEdgeLine(top: false) && moveFocus(from: index, by: 1) ? nil : event
+            default: return event
+            }
+        }
+    }
+
+    /// O cursor do campo em edição está na primeira (ou última) linha visual do texto?
+    private func caretOnEdgeLine(top: Bool) -> Bool {
+        guard let editor = NSApp.keyWindow?.firstResponder as? NSTextView,
+              let layout = editor.layoutManager, let container = editor.textContainer else { return true }
+        let length = (editor.string as NSString).length
+        guard length > 0 else { return true }
+        layout.ensureLayout(for: container)
+        func lineTop(_ char: Int) -> CGFloat {
+            layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: min(char, length - 1)),
+                                    effectiveRange: nil).minY
+        }
+        let caret = lineTop(editor.selectedRange().location)
+        return top ? caret <= lineTop(0) : caret >= lineTop(length - 1)
+    }
+
+    /// Ao ganhar foco o NSTextField seleciona o texto todo, e digitar apagaria o item. Põe o cursor no fim
+    /// (vindo de baixo) ou no começo (vindo de cima).
+    private func placeCaret(atEnd: Bool) {
+        DispatchQueue.main.async {
+            guard let editor = NSApp.keyWindow?.firstResponder as? NSTextView else { return }
+            editor.setSelectedRange(NSRange(location: atEnd ? editor.string.utf16.count : 0, length: 0))
         }
     }
 
@@ -134,24 +180,24 @@ struct NotesView: View {
         lines.remove(at: index)
         notes.update(lines)
         focused = lines[max(index - 1, 0)].id
-        // Ao ganhar foco o NSTextField seleciona tudo; sem isso o próximo Backspace apagaria a linha anterior inteira.
-        DispatchQueue.main.async {
-            guard let editor = NSApp.keyWindow?.firstResponder as? NSTextView else { return }
-            editor.setSelectedRange(NSRange(location: editor.string.utf16.count, length: 0))
-        }
+        // Sem isso o próximo Backspace apagaria a linha anterior inteira.
+        placeCaret(atEnd: true)
         return true
     }
 
-    private func moveFocus(from index: Int, by step: Int) -> KeyPress.Result {
+    /// Passa o foco para o item vizinho; `false` se não há vizinho nessa direção.
+    private func moveFocus(from index: Int, by step: Int) -> Bool {
         let target = index + step
-        guard notes.lines.indices.contains(target) else { return .ignored }
+        guard notes.lines.indices.contains(target) else { return false }
         focused = notes.lines[target].id
-        return .handled
+        placeCaret(atEnd: step < 0)
+        return true
     }
 
     private func navButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).frame(width: 22, height: 18)
+            Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).frame(width: 26, height: 20)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .background(RoundedRectangle(cornerRadius: 5).fill(Color(white: 0.18)))
