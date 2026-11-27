@@ -90,9 +90,10 @@ struct UsageTrail: View {
 
     var body: some View {
         Canvas { context, size in
+            let window = Self.window
             let end = resetsAt ?? now
-            let start = end.addingTimeInterval(-Self.window)
-            func x(_ date: Date) -> CGFloat { size.width * min(max(date.timeIntervalSince(start) / Self.window, 0), 1) }
+            let start = end.addingTimeInterval(-window)
+            func x(_ date: Date) -> CGFloat { size.width * min(max(date.timeIntervalSince(start) / window, 0), 1) }
             // Trilho da janela inteira e a marca de "agora".
             context.fill(Path(CGRect(x: 0, y: size.height - 1, width: size.width, height: 1)), with: .color(palette.line))
             context.fill(Path(CGRect(x: x(now) - 0.5, y: 0, width: 1, height: size.height)), with: .color(palette.line2))
