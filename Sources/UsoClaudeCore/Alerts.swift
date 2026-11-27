@@ -24,9 +24,10 @@ private enum WindowKind: String, CaseIterable {
 
 /// Avisos de limite: um por janela (sessão/semana) de cada conta ao passar de `threshold`, e outro quando
 /// essa janela renova. `notified` guarda, por "conta.janela", o fim da janela já avisada (em minutos; -1 = sem data)
-/// e deve ser persistido entre execuções para não repetir avisos.
+/// e deve ser persistido entre execuções para não repetir avisos. Com `notifyRenewals` desligado, a renovação
+/// só rearma o aviso, sem notificar.
 public func evaluateAlerts(_ usages: [String: Usage], notified: inout [String: Double], threshold: Double = 80,
-                           now: Date, calendar: Calendar) -> [LimitAlert] {
+                           notifyRenewals: Bool = true, now: Date, calendar: Calendar) -> [LimitAlert] {
     func windowID(_ date: Date?) -> Double { date.map { ($0.timeIntervalSince1970 / 60).rounded() } ?? -1 }
     func hasRoom(_ usage: Usage) -> Bool {
         WindowKind.allCases.allSatisfy { Double(displayPercent($0.window(usage).utilization)) < threshold }
@@ -68,6 +69,7 @@ public func evaluateAlerts(_ usages: [String: Usage], notified: inout [String: D
                 alerts.append(LimitAlert(title: "\(label): \(kind.name) em \(percent)%", body: body))
             } else if !over, let previous = notified[key], previous != id {
                 notified[key] = nil
+                guard notifyRenewals else { continue }
                 alerts.append(LimitAlert(title: "\(label): \(kind.name) renovada",
                                          body: "O limite da \(kind.name) voltou a ficar disponível."))
             }

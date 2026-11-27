@@ -43,7 +43,10 @@ public final class UsageStore: ObservableObject {
     private var samples: [String: [UsageSample]] = [:]
     private var sampleWindow: [String: Date] = [:]
 
-    private static let refreshInterval: TimeInterval = 150
+    /// Intervalo da atualização automática (Ajustes › Atualizar a cada). Mudar com o timer rodando reinicia o timer.
+    public var refreshInterval: TimeInterval = 150 {
+        didSet { if timer != nil, refreshInterval != oldValue { scheduleTimer() } }
+    }
     private static let clickDebounce: TimeInterval = 10
     private static let accountClickDebounce: TimeInterval = 5
     private static let backoffBase: TimeInterval = 300
@@ -256,8 +259,12 @@ public final class UsageStore: ObservableObject {
 
     public func start() {
         Task { await refresh() }
+        scheduleTimer()
+    }
+
+    private func scheduleTimer() {
         timer?.invalidate()
-        let timer = Timer(timeInterval: Self.refreshInterval, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: refreshInterval, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.refresh() }
         }
         // Modo comum: continua disparando com o menu aberto ou durante o arraste da janela.

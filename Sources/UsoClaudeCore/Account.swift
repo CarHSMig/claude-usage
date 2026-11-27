@@ -116,6 +116,37 @@ public enum AccountConfig {
         }
     }
 
+    private struct OutEntry: Encodable {
+        var label: String
+        var directory: String
+    }
+
+    private struct OutContents: Encodable {
+        var accounts: [OutEntry]
+    }
+
+    /// Serializa as contas no formato do arquivo, com `~/` no lugar da pasta pessoal. Valida pelo mesmo `parse`
+    /// da leitura, para os Ajustes nunca gravarem um arquivo que o app recusaria ao abrir.
+    public static func encode(_ accounts: [Account], home: String = NSHomeDirectory()) throws -> Data {
+        func shortened(_ path: String) -> String {
+            if path == home { return "~" }
+            return path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
+        }
+        let contents = OutContents(accounts: accounts.map { OutEntry(label: $0.label, directory: shortened($0.directory)) })
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes]
+        let data = try encoder.encode(contents)
+        _ = try parse(data, home: home)
+        return data
+    }
+
+    /// Grava o arquivo de contas (criando a pasta se preciso), substituindo o anterior de uma vez.
+    public static func save(_ accounts: [Account], to url: URL = file, home: String = NSHomeDirectory()) throws {
+        let data = try encode(accounts, home: home)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: url, options: .atomic)
+    }
+
     private static func normalized(_ raw: String, home: String) throws -> String {
         var path = raw.trimmingCharacters(in: .whitespaces)
         if path == "~" { path = home } else if path.hasPrefix("~/") { path = home + path.dropFirst(1) }
