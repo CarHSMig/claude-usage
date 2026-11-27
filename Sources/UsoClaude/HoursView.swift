@@ -1,4 +1,6 @@
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 import UsoClaudeCore
 
 /// Horas de IA: período, total, gráfico por conta e tabela de projetos (com as sessões de cada um).
@@ -40,6 +42,15 @@ struct HoursView: View {
                 }
                 chartBox(report).padding(.top, 10)
                 table(hours.listProjects).padding(.top, 14)
+                HStack {
+                    Spacer()
+                    Button { export(report) } label: {
+                        Label("Exportar CSV…", systemImage: "square.and.arrow.up").font(.system(size: 12))
+                    }
+                    .buttonStyle(.plain).foregroundStyle(palette.accent)
+                    .disabled(report.projects.isEmpty)
+                }
+                .padding(.top, 8)
             } else {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding(.vertical, 30)
             }
@@ -277,6 +288,27 @@ struct HoursView: View {
             .padding(.horizontal, 8).frame(height: 36)
             .opacity(filtered.isEmpty || filtered.contains(project.project) ? 1 : 0.4)
             Rectangle().fill(palette.line).frame(height: 1)
+        }
+    }
+
+    /// Salva as sessões do período (com o filtro atual) num CSV escolhido pelo usuário.
+    private func export(_ report: HoursReport) {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.commaSeparatedText]
+        let slug = hours.period.title(calendar: hours.calendar)
+            .folding(options: .diacriticInsensitive, locale: nil)
+            .map { $0.isLetter || $0.isNumber ? $0 : "-" }
+        panel.nameFieldStringValue = "uso-claude-\(String(slug)).csv"
+        NSApp.activate()
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let csv = csvReport(report, titles: hours.sessionTitles, calendar: hours.calendar)
+        do {
+            try csv.write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "Não foi possível salvar o CSV"
+            alert.informativeText = error.localizedDescription
+            alert.runModal()
         }
     }
 
