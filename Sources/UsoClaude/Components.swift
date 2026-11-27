@@ -261,19 +261,25 @@ struct PanelRow<Content: View>: View {
 /// NSView de fundo que arrasta a janela; se o mouse soltar sem mover, conta como clique.
 struct DragArea: NSViewRepresentable {
     let onClick: (() -> Void)?
+    /// Menu do clique com o botão direito (a área cobre o cartão, então o menu de contexto mora aqui).
+    var menu: (() -> NSMenu)? = nil
 
     func makeNSView(context: Context) -> DragNSView {
         let view = DragNSView()
-        view.onClick = onClick
+        updateNSView(view, context: context)
         return view
     }
 
     func updateNSView(_ view: DragNSView, context: Context) {
         view.onClick = onClick
+        view.menuProvider = menu
     }
 
     final class DragNSView: NSView {
         var onClick: (() -> Void)?
+        var menuProvider: (() -> NSMenu)?
+
+        override func menu(for event: NSEvent) -> NSMenu? { menuProvider?() }
 
         // Sem isso, com o app inativo o primeiro clique só ativaria a janela.
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

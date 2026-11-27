@@ -162,7 +162,8 @@ private struct AccountCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: palette.radius).fill(palette.surface))
         .overlay(RoundedRectangle(cornerRadius: palette.radius).stroke(hover ? palette.line2 : palette.line))
-        .overlay(DragArea { Task { await store.refreshIfIdle(accounts: labels) } })
+        .overlay(DragArea(onClick: { Task { await store.refreshIfIdle(accounts: labels) } },
+                          menu: { AccountLauncher.menu(for: group.first { $0.label == main } ?? group[0]) }))
         .opacity(refreshing ? 0.6 : 1)
         .onHover { hover = $0 }
         .help(tooltip)
@@ -261,7 +262,7 @@ private struct AccountCard: View {
     }
 
     private var tooltip: String {
-        var lines = ["Clique para atualizar \(name)"]
+        var lines = ["Clique para atualizar \(name) · botão direito para usar esta conta no Terminal"]
         if labels.count > 1 {
             lines.append("As pastas \(labels.joined(separator: " e ")) estão no mesmo login do Claude: o uso é um só.")
         }

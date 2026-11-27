@@ -115,6 +115,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             menu.addItem(item)
         }
         menu.addItem(.separator())
+        let use = NSMenuItem(title: "Usar conta no Terminal", action: nil, keyEquivalent: "")
+        use.submenu = NSMenu()
+        for account in Account.all {
+            let item = NSMenuItem(title: account.label, action: nil, keyEquivalent: "")
+            item.submenu = AccountLauncher.menu(for: account)
+            use.submenu?.addItem(item)
+        }
+        menu.addItem(use)
         menu.addItem(withTitle: "Mostrar/Ocultar janela", action: #selector(toggleWindow), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Atualizar agora", action: #selector(refreshNow), keyEquivalent: "").target = self
         menu.addItem(withTitle: prefs.compact ? "Janela completa" : "Modo compacto", action: #selector(toggleCompact),
