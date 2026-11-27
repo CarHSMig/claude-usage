@@ -8,6 +8,7 @@ let package = Package(
         .target(name: "UsoClaudeCore"),
         .executableTarget(name: "UsoClaude", dependencies: ["UsoClaudeCore"]),
         .executableTarget(name: "UsoClaudeHook", dependencies: ["UsoClaudeCore"]),
+        .executableTarget(name: "UsoClaudeCLI", dependencies: ["UsoClaudeCore"]),
         .testTarget(name: "UsoClaudeCoreTests", dependencies: ["UsoClaudeCore"]),
     ]
 )

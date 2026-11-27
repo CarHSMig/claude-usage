@@ -78,6 +78,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             // Os @Published emitem no willSet: atualiza na volta do run loop, já com os valores novos.
             .sink { [weak self] in DispatchQueue.main.async { self?.updateStatusTitle() } }
             .store(in: &subscriptions)
+        // Retrato para o CLI uso-claude (Atalhos/terminal), gravado ao fim de cada atualização.
+        store.$refreshing.dropFirst().filter(\.isEmpty)
+            .sink { [weak self] _ in DispatchQueue.main.async { try? self?.store.statusSnapshot().write() } }
+            .store(in: &subscriptions)
         prefs.$refreshInterval.dropFirst().sink { [weak self] in self?.store.refreshInterval = $0 }.store(in: &subscriptions)
 
         if let warning = Account.loaded.warning { explainAccountsFile(warning) }

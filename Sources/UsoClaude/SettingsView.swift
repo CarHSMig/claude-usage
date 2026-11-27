@@ -46,6 +46,7 @@ struct SettingsView: View {
                 projectsGroup
                 alertsGroup
                 hoursGroup
+                shortcutsGroup
                 windowGroup
             }
             .padding(.bottom, 4)
@@ -285,6 +286,29 @@ struct SettingsView: View {
                       active == 0 ? "Desligados: só o histórico importado aparece" : "Ativos em \(active) de \(hours.accounts.count) contas")
                 Toggle("", isOn: Binding(get: { hours.allHooksActive }, set: { actions.setHooks($0) }))
                     .toggleStyle(.switch).labelsHidden().controlSize(.small)
+            }
+        }
+    }
+
+    /// Caminho do CLI dentro do app instalado (fora do .app, o binário ao lado do executável).
+    private var cliPath: String {
+        Bundle.main.bundleURL.pathExtension == "app"
+            ? Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/uso-claude").path
+            : Bundle.main.executableURL!.deletingLastPathComponent().appendingPathComponent("UsoClaudeCLI").path
+    }
+
+    private var shortcutsGroup: some View {
+        group("Atalhos e terminal",
+              footer: "No app Atalhos, use a ação “Executar script de shell” com este comando. "
+                + "Opções: --json (dados completos) e recomendada (só o nome da conta).") {
+            PanelRow(first: true) {
+                Text(cliPath).font(.system(size: 11.5, design: .monospaced)).foregroundStyle(palette.text2)
+                    .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                PlainButton(title: "Copiar", primary: false) {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString("\"\(cliPath)\"", forType: .string)
+                }
             }
         }
     }
