@@ -52,7 +52,7 @@ struct RootView: View {
         switch page {
         case .overview: OverviewView(store: store, hours: hours, notes: notes, prefs: prefs)
         case .hours: HoursView(hours: hours, prefs: prefs, notes: notes, onActivateHooks: actions.activateHooks)
-        case .notes: NotesView(notes: notes)
+        case .notes: NotesView(notes: notes, hours: hours)
         case .settings: SettingsView(prefs: prefs, hours: hours, pin: pin, actions: actions.settings)
         }
     }

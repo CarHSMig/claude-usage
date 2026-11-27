@@ -6,6 +6,8 @@ import UsoClaudeCore
 struct NotesView: View {
     @Environment(\.palette) private var palette
     @ObservedObject var notes: NotesStore
+    @ObservedObject var hours: HoursStore
+    @State private var showSummary = false
     @FocusState private var focused: UUID?
     @State private var keyMonitor: Any?
     @State private var listHeight: CGFloat = 20
@@ -25,6 +27,10 @@ struct NotesView: View {
                 if readOnly {
                     Button("Voltar para hoje") { notes.goToday() }.buttonStyle(.plain)
                         .font(.system(size: 12)).foregroundStyle(palette.accent)
+                }
+                if !readOnly {
+                    IconButton(symbol: "doc.text", label: "Resumo do dia", size: 24) { showSummary = true }
+                        .popover(isPresented: $showSummary, arrowEdge: .bottom) { summaryPopover }
                 }
                 IconButton(symbol: "chevron.right", label: "Próximo dia", size: 24) { notes.goNext() }
                     .disabled(!notes.canGoNext).opacity(notes.canGoNext ? 1 : 0.35)
@@ -68,6 +74,36 @@ struct NotesView: View {
             if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
             keyMonitor = nil
         }
+    }
+
+    /// Resumo em Markdown com as horas de hoje (se a aba Horas estiver no dia de hoje) e as tarefas.
+    private var summaryText: String {
+        let today = Date()
+        var report = hours.report
+        if case .day(let date) = hours.period, hours.calendar.isDateInToday(date) {} else { report = nil }
+        let empty = makeReport([], period: .day(today), now: today, calendar: hours.calendar)
+        return dailySummary(day: today, report: report ?? empty, notes: notes.lines, calendar: hours.calendar)
+    }
+
+    private var summaryPopover: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ScrollView {
+                Text(summaryText).font(.system(size: 12, design: .monospaced)).foregroundStyle(palette.text)
+                    .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(width: 320, height: 220)
+            HStack {
+                Text("Markdown, pronto para colar na daily.").font(.system(size: 11.5)).foregroundStyle(palette.muted)
+                Spacer()
+                PlainButton(title: "Copiar") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(summaryText, forType: .string)
+                    showSummary = false
+                }
+            }
+        }
+        .padding(14)
+        .background(palette.bg)
     }
 
     private var title: String {
