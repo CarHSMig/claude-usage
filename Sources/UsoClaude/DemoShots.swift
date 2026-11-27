@@ -81,7 +81,7 @@ enum DemoShots {
         let hours = HoursStore(accounts: accounts, db: db, eventsDir: tmp, defaults: UserDefaults(suiteName: "usoclaude.demo")!)
         let notes = NotesStore(db: try! NotesDB(url: tmp.appendingPathComponent("notes.sqlite")))
         notes.update(["Hoje:", "revisar PR 5735 da auditoria", "- conferir migração de dados antes do merge",
-                      "subir build 1.4 do Uso Claude", "ajustar accounts.json da conta de estudos",
+                      "subir build 1.4 do Uso Claude", "ajustar accounts.json da conta de estudos", "revisar migração #proteo",
                       "Depois:", "testar o ícone do Dock no modo escuro"].enumerated().map {
             NoteLine(text: $0.element, done: $0.offset == 3)
         })
@@ -89,6 +89,9 @@ enum DemoShots {
         defaults.removePersistentDomain(forName: "usoclaude.demo.prefs")
         let prefs = Preferences(defaults: defaults)
         prefs.accountColors = ["claude": 0, "proteo": 1, "estudos": 2, "pessoal": 3]
+        prefs.accountTagsRaw = ["claude": "personal", "proteo": "work"]
+        prefs.projectTagsRaw = ["usage-tokens": "work", "proteo": "work"]
+        prefs.projectBudgets = ["usage-tokens": 6]
         let pin = PinState(isPinned: false)
         let noop = WindowActions(togglePin: {}, activateHooks: {},
                                  settings: SettingsActions(saveAccounts: { _ in }, setHooks: { _ in }, sendTestAlert: {},

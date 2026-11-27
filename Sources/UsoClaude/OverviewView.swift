@@ -209,10 +209,11 @@ private struct AccountCard: View {
             message("exclamationmark.triangle", "O login expirou. Abra o Claude Code com esta pasta para entrar de novo.")
         case .ok(let usage, let stale):
             let columns = compact || variant == .report
-                ? [GridItem(.flexible())] : [GridItem(.flexible(), spacing: 18), GridItem(.flexible())]
+                ? [GridItem(.flexible(), alignment: .top)]
+                : [GridItem(.flexible(), spacing: 18, alignment: .top), GridItem(.flexible(), alignment: .top)]
             LazyVGrid(columns: columns, alignment: .leading, spacing: compact ? 10 : 12) {
                 meter("Sessão (5 h)", usage.session.utilization, projected: exhaustion != nil && !stale,
-                      trail: compact ? [] : store.sessionSamples(for: main)) {
+                      trail: compact ? [] : store.sessionSamples(for: main), trailReset: usage.session.resetsAt) {
                     if let exhaustion, !stale {
                         Text("Esgota ~\(clockText(exhaustion))").foregroundStyle(palette.crit).fontWeight(.medium)
                         Spacer()
@@ -235,6 +236,7 @@ private struct AccountCard: View {
     private func resetClock(_ date: Date?) -> String { date.map { clockText($0) } ?? "—" }
 
     private func meter<Foot: View>(_ title: String, _ utilization: Double, projected: Bool, trail: [UsageSample],
+                                   trailReset: Date? = nil,
                                    @ViewBuilder foot: () -> Foot) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 1) {
@@ -249,7 +251,7 @@ private struct AccountCard: View {
                 .font(.system(size: 11.5)).foregroundStyle(palette.muted)
                 .lineLimit(1)
                 .padding(.top, 2)
-            if trail.count >= 2 { UsageTrail(samples: trail, now: now).padding(.top, 2) }
+            if trail.count >= 2 { UsageTrail(samples: trail, resetsAt: trailReset, now: now).padding(.top, 2) }
         }
     }
 

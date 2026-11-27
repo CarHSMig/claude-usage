@@ -78,20 +78,26 @@ private struct Hatch: Shape {
 
 // MARK: Trilha da sessão
 
-/// Linha fina com as leituras da sessão nas últimas 5 h: mostra se o consumo está acelerando ou parado.
+/// Linha fina com as leituras da sessão ao longo da janela de 5 h (do início da sessão até a renovação):
+/// mostra se o consumo está acelerando, parado, e quanto da janela já passou.
 struct UsageTrail: View {
     @Environment(\.palette) private var palette
     let samples: [UsageSample]
+    let resetsAt: Date?
     let now: Date
 
     private static let window: TimeInterval = 5 * 3600
 
     var body: some View {
         Canvas { context, size in
-            let start = now.addingTimeInterval(-Self.window)
+            let end = resetsAt ?? now
+            let start = end.addingTimeInterval(-Self.window)
+            func x(_ date: Date) -> CGFloat { size.width * min(max(date.timeIntervalSince(start) / Self.window, 0), 1) }
+            // Trilho da janela inteira e a marca de "agora".
+            context.fill(Path(CGRect(x: 0, y: size.height - 1, width: size.width, height: 1)), with: .color(palette.line))
+            context.fill(Path(CGRect(x: x(now) - 0.5, y: 0, width: 1, height: size.height)), with: .color(palette.line2))
             let points = samples.filter { $0.date >= start }.map { sample in
-                CGPoint(x: size.width * sample.date.timeIntervalSince(start) / Self.window,
-                        y: size.height * (1 - min(max(sample.utilization, 0), 100) / 100))
+                CGPoint(x: x(sample.date), y: (size.height - 2) * (1 - min(max(sample.utilization, 0), 100) / 100))
             }
             guard points.count >= 2, let last = points.last else { return }
             var path = Path()
@@ -100,7 +106,7 @@ struct UsageTrail: View {
             context.fill(Path(ellipseIn: CGRect(x: last.x - 2.5, y: last.y - 2.5, width: 5, height: 5)), with: .color(palette.text))
         }
         .frame(height: 22)
-        .accessibilityLabel("Trilha da sessão nas últimas 5 horas")
+        .accessibilityLabel("Trilha da sessão na janela de 5 horas")
     }
 }
 
