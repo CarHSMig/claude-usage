@@ -10,7 +10,9 @@ Feito para quem alterna entre uma ou mais contas do Claude Code (por exemplo, pe
 
 - **Limites das contas, lado a lado.** Dois anéis por conta (sessão e semana), com o horário em que cada limite renova. A conta com mais folga ganha um contorno verde.
 - **Ícone no Dock ao vivo.** O ícone do app mostra só a **conta indicada para uso**, com os anéis de sessão e de semana. Dá para deixá-lo fixo no Dock.
-- **Avisos do macOS.** Notificação quando uma conta passa de 80% na sessão ou na semana, e quando o limite renova.
+- **Avisos do macOS.** Notificação quando uma conta passa de 80% na sessão ou na semana, e quando o limite renova ("conta liberada"), já indicando a outra conta com folga.
+- **Previsão de consumo.** Com o ritmo da última hora, o quadro da conta mostra em laranja "acaba ~16:20" quando a sessão deve esgotar antes de renovar. A previsão aparece depois de uns 10 minutos de leituras e some se o uso para.
+- **Quem está logado em cada pasta.** Embaixo do nome da conta aparece o e-mail e o plano (Max/Pro). Se duas pastas estiverem logadas na **mesma** conta do Claude, elas aparecem numa coluna só (ex.: "claude + proteo"), porque o uso delas é o mesmo e não soma; as horas de IA continuam separadas por pasta.
 - **Janela flutuante.** Arraste por qualquer parte; 📌 fixa na frente de todos os apps e em todas as Mesas; arrastar as bordas ou cantos **redimensiona com zoom** (textos e anéis crescem juntos, de 0,8× a 2,5×).
 - **Horas de IA** por conta, projeto e sessão, em gráficos por hora ou por dia.
 - **Notas do dia**: um checklist contínuo, com histórico dos dias anteriores.
@@ -68,9 +70,11 @@ Para acompanhar mais contas, acrescente uma entrada por conta. Duas contas, por 
 | `directory` | A pasta de configuração daquela conta do Claude Code: a padrão `~/.claude`, ou a que você aponta com a variável `CLAUDE_CONFIG_DIR` ao abrir o Claude Code. Aceita `~`. Obrigatório. |
 | `label` | O nome que aparece na janela, no Dock e nos gráficos. Opcional: sem ele, vale o nome da pasta sem o ponto inicial (`~/.claude-trabalho` vira `claude-trabalho`). Use só letras, números, `.`, `-` e `_`. |
 
-Para editar, use **Editar contas…** no ícone da barra de menus, ou abra o arquivo à mão. As contas são lidas **quando o app abre**: depois de salvar, feche e abra o Uso Claude de novo. Se o arquivo estiver com erro (JSON inválido, nome repetido, pasta sem caminho completo), o app avisa o motivo ao abrir e usa só `~/.claude` até você corrigir.
+Para editar, use **Editar contas…** no ícone da barra de menus, ou abra o arquivo à mão. As contas são lidas **quando o app abre**: pelo **Editar contas…**, ao salvar o arquivo o app confere o conteúdo e oferece **Reabrir agora** (se você editar à mão, feche e abra o Uso Claude de novo). Se o arquivo estiver com erro (JSON inválido, nome repetido, pasta sem caminho completo), o app avisa o motivo ao abrir e usa só `~/.claude` até você corrigir.
 
 O nome da conta identifica as horas dela no histórico. Se você **renomear** uma conta, as horas antigas ficam com o nome antigo (em cinza nos gráficos). Prefira não mudar nomes depois de começar a usar.
+
+Se aparecer **"limite de consultas"**, o servidor da Anthropic recusou consultas demais (HTTP 429). O app pausa só aquela conta, mantém os últimos números e volta a consultar depois de 5 minutos, dobrando a espera a cada recusa seguida (até 30 min) ou seguindo o que o servidor pedir. Clicar no quadro durante a pausa não adianta; o tooltip diz a hora em que volta. Já **"sem conexão"** é falha de rede ou do servidor.
 
 Se aparecer **"abra o Claude Code nessa conta"**, o login daquela conta venceu. Abra o Claude Code com aquela pasta e mande qualquer mensagem: ele renova o login e a janela volta a mostrar os números. O app nunca renova login sozinho, para não deslogar o Claude Code.
 
@@ -130,6 +134,7 @@ Limitações conhecidas:
 Aba **Notas** na gaveta (botão "▾ Horas · Notas"): uma nota contínua em forma de checklist.
 
 - Cada linha é uma tarefa com checkbox; **Enter** cria a próxima, **Backspace** numa linha vazia apaga, ↑/↓ navegam.
+  Texto longo quebra em várias linhas dentro do item.
 - Linha terminada em `:` vira título de grupo; linha começando com `-` vira observação solta.
 - Na virada do dia o app guarda um **snapshot** de como a nota estava (só em dias em que ela foi mexida) e tira as tarefas
   marcadas; as pendentes continuam. Use ‹ › para ver os dias anteriores (só leitura).
@@ -138,10 +143,10 @@ Aba **Notas** na gaveta (botão "▾ Horas · Notas"): uma nota contínua em for
 ## Privacidade e segurança
 
 - **Credenciais:** o app lê o login do Claude Code no **Keychain** do macOS (pelo comando `security find-generic-password`, o mesmo acesso que o Claude Code tem) e usa o token só para consultar o uso. Ele **não copia nem guarda** o token, e nunca renova login.
-- **Rede:** a única chamada é `GET https://api.anthropic.com/api/oauth/usage`, com o token da conta. Nada é enviado a outros servidores.
+- **Rede:** as únicas chamadas são `GET https://api.anthropic.com/api/oauth/usage` (a cada ciclo) e `GET https://api.anthropic.com/api/oauth/profile` (só quando o login da conta muda, para mostrar e-mail e plano), ambas com o token da conta. Nada é enviado a outros servidores, e o e-mail só é exibido na janela, nunca gravado.
 - **Dados locais:** a lista de contas, as horas e as notas ficam em `~/Library/Application Support/UsoClaude/` (`accounts.json`, `usage.sqlite` e a pasta `events/`). O texto das suas mensagens não é gravado.
 - **Settings do Claude Code:** só são alterados se você pedir (**Ativar registro de horas**), com backup e confirmação antes. Dá para desfazer em **Desativar registro de horas**.
-- O endpoint de uso não é documentado oficialmente e pode mudar sem aviso; se parar de funcionar, a janela mostra "sem conexão".
+- O endpoint de uso não é documentado oficialmente e pode mudar sem aviso; se parar de funcionar, a janela mostra "sem conexão" (ou "limite de consultas", se o servidor estiver recusando).
 
 ## Desenvolvimento
 

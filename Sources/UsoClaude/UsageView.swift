@@ -17,13 +17,17 @@ struct UsageView: View {
         VStack(spacing: 0) {
             limits
             if drawerOpen {
-                Rectangle().fill(Color(white: 0.22)).frame(height: 1).padding(.horizontal, 12).padding(.bottom, 8)
-                tabs
-                if tab == "notes" {
-                    NotesView(notes: notes)
-                } else {
-                    HoursDrawer(hours: hours, onActivateHooks: onActivateHooks)
+                VStack(spacing: 0) {
+                    Rectangle().fill(Color(white: 0.22)).frame(height: 1).padding(.horizontal, 12).padding(.bottom, 8)
+                    tabs
+                    if tab == "notes" {
+                        NotesView(notes: notes)
+                    } else {
+                        HoursDrawer(hours: hours, onActivateHooks: onActivateHooks)
+                    }
                 }
+                // As áreas vazias da gaveta também arrastam a janela, não só a parte dos anéis.
+                .background(DragArea(onClick: nil))
             }
         }
         .frame(width: 300)
@@ -67,13 +71,19 @@ struct UsageView: View {
                     .allowsHitTesting(false)
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     HStack(spacing: 8) {
-                        ForEach(store.accounts) { account in
-                            AccountColumn(label: account.label,
-                                          state: store.states[account.label] ?? .loading,
-                                          isRecommended: store.recommendedLabel == account.label,
-                                          isRefreshing: store.refreshing.contains(account.label),
+                        // Pastas no mesmo login do Claude aparecem numa coluna só ("claude + proteo").
+                        ForEach(store.columns, id: \.first!.label) { group in
+                            let labels = group.map(\.label)
+                            let main = store.representative(of: group)
+                            AccountColumn(labels: labels,
+                                          state: store.states[main] ?? .loading,
+                                          isRecommended: store.recommendedLabel.map(labels.contains) ?? false,
+                                          isRefreshing: !store.refreshing.isDisjoint(with: labels),
+                                          identity: store.identities[main],
+                                          pausedUntil: store.rateLimitedUntil[main].flatMap { $0 > context.date ? $0 : nil },
+                                          exhaustion: store.sessionExhaustion(for: main, now: context.date),
                                           now: context.date,
-                                          onRefresh: { Task { await store.refreshIfIdle(account: account.label) } })
+                                          onRefresh: { Task { await store.refreshIfIdle(accounts: labels) } })
                         }
                     }
                 }
@@ -95,6 +105,8 @@ struct UsageView: View {
                     Text("📌")
                         .font(.system(size: 12))
                         .opacity(pin.isPinned ? 1 : 0.35)
+                        .frame(width: 20, height: 18)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .help(pin.isPinned ? "Desafixar" : "Fixar na frente")
@@ -105,16 +117,30 @@ struct UsageView: View {
 }
 
 private struct AccountColumn: View {
-    let label: String
+    /// Pastas mostradas na coluna: mais de uma quando estão logadas na mesma conta do Claude.
+    let labels: [String]
     let state: AccountState
     let isRecommended: Bool
     let isRefreshing: Bool
+    let identity: AccountIdentity?
+    /// Hora em que a conta volta a ser consultada, se o servidor limitou as consultas.
+    let pausedUntil: Date?
+    let exhaustion: Date?
     let now: Date
     let onRefresh: () -> Void
+
+    private static let warning = Color(red: 0.95, green: 0.62, blue: 0.22)
 
     var body: some View {
         VStack(spacing: 4) {
             Text(label).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+            // Linha sempre reservada, para a coluna não mudar de altura quando a identidade chega.
+            Text(identity?.summary ?? " ")
+                .font(.system(size: 9))
+                .foregroundStyle(Color(white: 0.5))
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .padding(.horizontal, 6)
             content
         }
         .frame(maxWidth: .infinity, minHeight: 170)
@@ -126,7 +152,21 @@ private struct AccountColumn: View {
                 .stroke(Color(red: 0.30, green: 0.76, blue: 0.48), lineWidth: isRecommended ? 1 : 0)
         )
         .overlay(DragArea(onClick: onRefresh))
-        .help("Clique para atualizar \(label)")
+        .help(tooltip)
+    }
+
+    private var label: String { labels.joined(separator: " + ") }
+
+    private var tooltip: String {
+        var lines = ["Clique para atualizar \(label)"]
+        if let identity { lines.append("Logada como \(identity.summary)") }
+        if labels.count > 1 {
+            lines.append("As pastas \(labels.joined(separator: " e ")) estão no mesmo login do Claude: o uso é um só.")
+        }
+        if let pausedUntil {
+            lines.append("O servidor limitou as consultas; volta a consultar às \(clockText(pausedUntil)).")
+        }
+        return lines.joined(separator: "\n")
     }
 
     @ViewBuilder private var content: some View {
@@ -137,9 +177,16 @@ private struct AccountColumn: View {
             Spacer()
         case .unavailable:
             Spacer()
-            Text("sem conexão")
-                .font(.system(size: 11))
-                .foregroundStyle(Color(white: 0.7))
+            if let pausedUntil {
+                Text("limite de consultas")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color(white: 0.7))
+                caption("tenta de novo às \(clockText(pausedUntil))")
+            } else {
+                Text("sem conexão")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color(white: 0.7))
+            }
             Spacer()
         case .loginExpired:
             Spacer()
@@ -158,7 +205,15 @@ private struct AccountColumn: View {
             }
             .opacity(stale ? 0.5 : 1)
             // Linha sempre reservada, para a coluna não mudar de altura ao ficar sem conexão.
-            caption("sem conexão").opacity(stale ? 1 : 0)
+            if stale {
+                caption(pausedUntil == nil ? "sem conexão" : "limite de consultas")
+            } else if let exhaustion {
+                Text("acaba ~\(clockText(exhaustion))")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(Self.warning)
+            } else {
+                caption(" ")
+            }
         }
     }
 
@@ -169,7 +224,7 @@ private struct AccountColumn: View {
 
 /// NSView de fundo que arrasta a janela; se o mouse soltar sem mover, conta como clique.
 private struct DragArea: NSViewRepresentable {
-    let onClick: () -> Void
+    let onClick: (() -> Void)?
 
     func makeNSView(context: Context) -> DragNSView {
         let view = DragNSView()

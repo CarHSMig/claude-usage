@@ -121,17 +121,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         center.requestAuthorization(options: [.alert, .sound]) { granted, error in
             notifyLog.notice("startup authorization granted=\(granted, privacy: .public) error=\(String(describing: error), privacy: .public)")
         }
-        alertsSubscription = store.$states.sink { [weak self] states in
-            // O sink recebe os valores novos de `states` (emitidos no willSet).
-            DispatchQueue.main.async { self?.checkLimits(states) }
+        alertsSubscription = store.$states.sink { [weak self] _ in
+            // `states` emite no willSet: na volta do run loop o store já tem os números novos.
+            DispatchQueue.main.async { self?.checkLimits() }
         }
     }
 
-    private func checkLimits(_ states: [String: AccountState]) {
-        var usages: [String: Usage] = [:]
-        for (label, state) in states {
-            if case .ok(let usage, let stale) = state, !stale { usages[label] = usage }
-        }
+    private func checkLimits() {
+        // Por coluna: pastas no mesmo login do Claude geram um aviso só.
+        let usages = store.freshUsageByColumn
         guard !usages.isEmpty else { return }
         let defaults = UserDefaults.standard
         var notified = defaults.dictionary(forKey: Self.notifiedKey) as? [String: Double] ?? [:]

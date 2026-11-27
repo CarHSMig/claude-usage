@@ -28,7 +28,7 @@ private struct DockTileView: View {
     @ViewBuilder private var content: some View {
         if let label = store.recommendedLabel, case .ok(let usage, let stale)? = store.states[label] {
             VStack(spacing: 10) {
-                Text(label)
+                Text(store.columnName(containing: label))
                     .font(.system(size: 24, weight: .heavy))
                     .foregroundStyle(Color(red: 0.30, green: 0.76, blue: 0.48))
                     .lineLimit(1)
@@ -62,7 +62,8 @@ final class DockIcon {
         hosting.frame = NSRect(origin: .zero, size: tile.size)
         tile.contentView = hosting
         // `states` emite no willSet: redesenha na volta do run loop, já com os números novos.
-        subscription = Publishers.Merge(store.$states.map { _ in () }, store.$refreshing.map { _ in () })
+        subscription = Publishers.Merge3(store.$states.map { _ in () }, store.$refreshing.map { _ in () },
+                                         store.$identities.map { _ in () })
             .sink { [weak self] in DispatchQueue.main.async { self?.redraw() } }
     }
 

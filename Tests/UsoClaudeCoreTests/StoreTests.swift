@@ -11,10 +11,19 @@ private actor FakeSource: UsageSource {
     var credentials: [String: Credential] = [:]
     var results: [String: [Result<Usage, Error>]] = [:]
     var fetchCount = 0
+    var identities: [String: AccountIdentity] = [:]
+    var identityCalls = 0
 
-    init(credentials: [String: Credential], results: [String: [Result<Usage, Error>]]) {
+    init(credentials: [String: Credential], results: [String: [Result<Usage, Error>]],
+         identities: [String: AccountIdentity] = [:]) {
         self.credentials = credentials
         self.results = results
+        self.identities = identities
+    }
+
+    func identity(token: String) async -> AccountIdentity? {
+        identityCalls += 1
+        return identities[token]
     }
 
     func credential(for account: Account) async -> Credential? { credentials[account.label] }
@@ -127,4 +136,134 @@ private func valid(_ label: String) -> Credential {
     #expect(await source.fetchCount == 2)
     await store.refreshIfIdle(account: "a", now: t.addingTimeInterval(6))
     #expect(await source.fetchCount == 3)
+}
+
+private func usage(session: Double, resetsAt: Date? = nil) -> Usage {
+    Usage(session: LimitWindow(utilization: session, resetsAt: resetsAt), weekly: LimitWindow(utilization: 20, resetsAt: nil))
+}
+
+@MainActor @Test func rateLimitPausesAccountAndKeepsNumbers() async {
+    let source = FakeSource(credentials: ["a": valid("a")],
+                            results: ["a": [.success(sample), .failure(UsageClientError.rateLimited(retryAfter: nil)), .success(sample)]])
+    let store = UsageStore(accounts: [a], source: source)
+    let t = Date()
+    await store.refresh(now: t)
+    await store.refresh(now: t.addingTimeInterval(150))
+    #expect(store.states["a"] == .ok(sample, stale: true))
+    #expect(store.rateLimitedUntil["a"] == t.addingTimeInterval(150 + 300))
+    // Dentro da pausa nenhuma consulta é feita, nem por clique nem pelo ciclo automático.
+    await store.refresh(now: t.addingTimeInterval(300))
+    await store.refreshIfIdle(account: "a", now: t.addingTimeInterval(400))
+    #expect(await source.fetchCount == 2)
+    // Passada a pausa volta a consultar e, com sucesso, limpa o aviso.
+    await store.refresh(now: t.addingTimeInterval(460))
+    #expect(await source.fetchCount == 3)
+    #expect(store.states["a"] == .ok(sample, stale: false))
+    #expect(store.rateLimitedUntil["a"] == nil)
+}
+
+@MainActor @Test func rateLimitWithoutNumbersIsUnavailableAndOtherAccountKeepsRefreshing() async {
+    let source = FakeSource(credentials: ["a": valid("a"), "b": valid("b")],
+                            results: ["a": [.failure(UsageClientError.rateLimited(retryAfter: nil))],
+                                      "b": [.success(sample), .success(sample)]])
+    let store = UsageStore(accounts: [a, b], source: source)
+    let t = Date()
+    await store.refresh(now: t)
+    #expect(store.states["a"] == .unavailable)
+    #expect(store.rateLimitedUntil["a"] != nil)
+    await store.refresh(now: t.addingTimeInterval(150))
+    #expect(await source.fetchCount == 3)
+}
+
+@MainActor @Test func backoffDoublesAndHonorsRetryAfter() {
+    #expect(UsageStore.backoffDelay(failures: 1, retryAfter: nil) == 300)
+    #expect(UsageStore.backoffDelay(failures: 2, retryAfter: nil) == 600)
+    #expect(UsageStore.backoffDelay(failures: 3, retryAfter: nil) == 1200)
+    #expect(UsageStore.backoffDelay(failures: 9, retryAfter: nil) == 1800)
+    #expect(UsageStore.backoffDelay(failures: 1, retryAfter: 900) == 900)
+    #expect(UsageStore.backoffDelay(failures: 1, retryAfter: 99_999) == 3600)
+}
+
+@MainActor @Test func identityIsFetchedOnlyWhenTokenChanges() async {
+    let me = AccountIdentity(uuid: "u1", email: "eu@exemplo.com", plan: "Max")
+    let source = FakeSource(credentials: ["a": valid("a")],
+                            results: ["a": [.success(sample), .success(sample)]], identities: ["a": me])
+    let store = UsageStore(accounts: [a], source: source)
+    await store.refresh()
+    await store.refresh()
+    #expect(store.identities["a"] == me)
+    #expect(await source.identityCalls == 1)
+}
+
+@MainActor @Test func missingIdentityRetriesOnlyAfterAWhile() async {
+    let source = FakeSource(credentials: ["a": valid("a")],
+                            results: ["a": [.success(sample), .success(sample), .success(sample)]])
+    let store = UsageStore(accounts: [a], source: source)
+    let t = Date()
+    await store.refresh(now: t)
+    await store.refresh(now: t.addingTimeInterval(150))
+    #expect(await source.identityCalls == 1)
+    await store.refresh(now: t.addingTimeInterval(700))
+    #expect(await source.identityCalls == 2)
+    #expect(store.identities["a"] == nil)
+}
+
+@MainActor @Test func foldersLoggedIntoTheSameAccountAreFlagged() async {
+    let same = AccountIdentity(uuid: "u1", email: "eu@exemplo.com", plan: nil)
+    let source = FakeSource(credentials: ["a": valid("a"), "b": valid("b")],
+                            results: ["a": [.success(sample)], "b": [.success(sample)]],
+                            identities: ["a": same, "b": same])
+    let store = UsageStore(accounts: [a, b], source: source)
+    await store.refresh()
+    #expect(store.sharedLogin(for: "a") == ["b"])
+    #expect(store.sharedLogin(for: "b") == ["a"])
+    #expect(store.columns == [[a, b]])
+    // Os avisos e o ícone do Dock tratam as duas pastas como uma conta só.
+    #expect(Array(store.freshUsageByColumn.keys) == ["a + b"])
+    #expect(store.columnName(containing: "b") == "a + b")
+}
+
+@MainActor @Test func mergedColumnShowsTheFolderWithFreshNumbers() async {
+    let same = AccountIdentity(uuid: "u1", email: "eu@exemplo.com", plan: nil)
+    let source = FakeSource(credentials: ["a": valid("a"), "b": valid("b")],
+                            results: ["a": [.success(sample), .failure(URLError(.notConnectedToInternet))],
+                                      "b": [.success(sample), .success(sample)]],
+                            identities: ["a": same, "b": same])
+    let store = UsageStore(accounts: [a, b], source: source)
+    let t = Date()
+    await store.refresh(now: t)
+    #expect(store.representative(of: [a, b]) == "a")
+    await store.refresh(now: t.addingTimeInterval(150))
+    // "a" ficou com números antigos; a coluna passa a mostrar "b".
+    #expect(store.representative(of: [a, b]) == "b")
+}
+
+@MainActor @Test func exhaustionProjectedFromSessionPace() async {
+    let t = Date()
+    let reset = t.addingTimeInterval(4 * 3600)
+    let source = FakeSource(credentials: ["a": valid("a")],
+                            results: ["a": [.success(usage(session: 10, resetsAt: reset)),
+                                            .success(usage(session: 40, resetsAt: reset))]])
+    let store = UsageStore(accounts: [a], source: source)
+    await store.refresh(now: t)
+    #expect(store.sessionExhaustion(for: "a", now: t) == nil)
+    // 30 pontos em 30 min = 1 ponto/min: faltam 60 pontos, ou 60 min.
+    await store.refresh(now: t.addingTimeInterval(1800))
+    #expect(store.sessionExhaustion(for: "a", now: t.addingTimeInterval(1800)) == t.addingTimeInterval(1800 + 3600))
+}
+
+@MainActor @Test func renewedSessionRestartsTheHistory() async {
+    let t = Date()
+    let reset = t.addingTimeInterval(3600)
+    let nextReset = reset.addingTimeInterval(5 * 3600)
+    let source = FakeSource(credentials: ["a": valid("a")],
+                            results: ["a": [.success(usage(session: 80, resetsAt: reset)),
+                                            .success(usage(session: 2, resetsAt: nextReset)),
+                                            .success(usage(session: 4, resetsAt: nextReset))]])
+    let store = UsageStore(accounts: [a], source: source)
+    await store.refresh(now: t)
+    await store.refresh(now: t.addingTimeInterval(3700))
+    await store.refresh(now: t.addingTimeInterval(4300))
+    // Só valem as duas leituras da janela nova: 2 pontos em 10 min, bem abaixo do que esgota antes de renovar.
+    #expect(store.sessionExhaustion(for: "a", now: t.addingTimeInterval(4300)) == nil)
 }
