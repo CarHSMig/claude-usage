@@ -181,3 +181,16 @@ public func selectionSummary(_ buckets: [Bucket], selected: Set<Int>) -> (total:
     }
     return (byAccount.values.reduce(0, +), byAccount)
 }
+
+/// Variação percentual entre dois totais; `nil` quando o anterior tem menos de 1 min (comparação sem sentido).
+public func percentChange(_ current: TimeInterval, _ previous: TimeInterval) -> Double? {
+    guard previous >= 60 else { return nil }
+    return ((current - previous) / previous * 100).rounded()
+}
+
+/// "+20%", "−50%" (sinal de menos tipográfico) ou "—" sem comparação.
+public func comparisonText(_ change: Double?) -> String {
+    guard let change else { return "—" }
+    let value = Int(abs(change))
+    return change >= 0 ? "+\(value)%" : "−\(value)%"
+}

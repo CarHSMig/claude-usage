@@ -10,6 +10,8 @@ public final class HoursStore: ObservableObject {
         didSet { Task { await reload() } }
     }
     @Published public private(set) var report: HoursReport?
+    /// Relatório do período anterior, com o mesmo filtro, para a comparação.
+    @Published public private(set) var previousReport: HoursReport?
     @Published public private(set) var importing = false
     @Published public private(set) var hooksActive: [String: Bool] = [:]
     @Published public private(set) var sessionTitles: [String: String] = [:]
@@ -98,7 +100,9 @@ public final class HoursStore: ObservableObject {
         let scanTitles = lastTitleScan.map { now.timeIntervalSince($0) > Self.titleScanInterval } ?? true
         if scanTitles { lastTitleScan = now }
         let range = period.range(calendar: calendar)
-        let intervals = await Task.detached {
+        let previousPeriod = period.previous(calendar: calendar)
+        let previousRange = previousPeriod.range(calendar: calendar)
+        let fetched = await Task.detached {
             let ingestor = EventIngestor(db: db, eventsDir: eventsDir)
             for label in labels { ingestor.ingest(account: label, now: now) }
             await resolvePendingProjects(db: db)
@@ -109,13 +113,16 @@ public final class HoursStore: ObservableObject {
                     }
                 }
             }
-            return db.intervals(from: range.start, to: range.end, now: now)
+            return (db.intervals(from: range.start, to: range.end, now: now),
+                    db.intervals(from: previousRange.start, to: previousRange.end, now: now))
         }.value
+        let intervals = fetched.0
         let report = makeReport(filter.applying(intervals), period: period, now: now, calendar: calendar)
         let list = makeReport(ReportFilter(accounts: filter.accounts).applying(intervals), period: period,
                               now: now, calendar: calendar).projects
         sessionTitles = db.sessionTitles(list.flatMap { $0.sessions.map(\.sessionId) })
         self.report = report
+        previousReport = makeReport(filter.applying(fetched.1), period: previousPeriod, now: now, calendar: calendar)
         listProjects = list
     }
 

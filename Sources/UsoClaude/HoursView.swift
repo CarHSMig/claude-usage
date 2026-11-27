@@ -31,6 +31,12 @@ struct HoursView: View {
                     Text(formatHours(report.total)).dataFont(26, weight: .semibold, variant: variant)
                         .foregroundStyle(palette.text)
                     Text(subtitle(report)).font(.system(size: 12)).foregroundStyle(palette.muted)
+                    Spacer(minLength: 4)
+                    if let previous = hours.previousReport, kind != .custom || previous.total > 0 {
+                        Text("\(comparisonText(percentChange(report.total, previous.total))) \(previousLabel)")
+                            .font(.system(size: 12)).foregroundStyle(palette.muted)
+                            .help("Período anterior: \(formatHours(previous.total))")
+                    }
                 }
                 chartBox(report).padding(.top, 10)
                 table(hours.listProjects).padding(.top, 14)
@@ -93,6 +99,15 @@ struct HoursView: View {
         case .week: hours.period = .week(now)
         case .month: hours.period = .month(now)
         case .custom: hours.period = .custom(customFrom, customTo)
+        }
+    }
+
+    private var previousLabel: String {
+        switch kind {
+        case .day: "vs. dia anterior"
+        case .week: "vs. semana anterior"
+        case .month: "vs. mês anterior"
+        case .custom: "vs. período anterior"
         }
     }
 
@@ -257,12 +272,19 @@ struct HoursView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(filtered.contains(project.project) ? "Tirar do filtro" : "Filtrar por \(project.project)")
+                .help(rowHelp(project))
             }
             .padding(.horizontal, 8).frame(height: 36)
             .opacity(filtered.isEmpty || filtered.contains(project.project) ? 1 : 0.4)
             Rectangle().fill(palette.line).frame(height: 1)
         }
+    }
+
+    private func rowHelp(_ project: ProjectRow) -> String {
+        let action = hours.filter.projects.contains(project.project) ? "Clique para tirar do filtro" : "Clique para filtrar por \(project.project)"
+        guard let previous = hours.previousReport else { return action }
+        let before = previous.projects.first { $0.project == project.project }?.total ?? 0
+        return "\(action)\nPeríodo anterior: \(formatHours(before)) (\(comparisonText(percentChange(project.total, before))))"
     }
 
     private func stackedBar(_ byAccount: [String: TimeInterval], scale: Double) -> some View {
