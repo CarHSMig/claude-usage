@@ -39,6 +39,8 @@ final class Preferences: ObservableObject {
     /// % em que o aviso dispara e a barra fica âmbar.
     @Published var alertThreshold: Double { didSet { defaults.set(alertThreshold, forKey: "alerts.threshold") } }
     @Published var notifyRenewals: Bool { didSet { defaults.set(notifyRenewals, forKey: "alerts.renewals") } }
+    /// Antecedência do aviso de previsão (0 = desligado).
+    @Published var forecastAlertLead: TimeInterval { didSet { defaults.set(forecastAlertLead, forKey: "alerts.forecastLead") } }
     @Published var refreshInterval: TimeInterval { didSet { defaults.set(refreshInterval, forKey: "refresh.interval") } }
     /// Índice da cor (em `Palette.series`) por conta e por projeto; sem entrada, vale a ordem / um índice estável.
     @Published var accountColors: [String: Int] { didSet { defaults.set(accountColors, forKey: "colors.accounts") } }
@@ -53,6 +55,7 @@ final class Preferences: ObservableObject {
         let threshold = defaults.double(forKey: "alerts.threshold")
         alertThreshold = threshold > 0 ? threshold : 80
         notifyRenewals = defaults.object(forKey: "alerts.renewals") as? Bool ?? true
+        forecastAlertLead = defaults.object(forKey: "alerts.forecastLead") as? Double ?? 1800
         let interval = defaults.double(forKey: "refresh.interval")
         refreshInterval = interval > 0 ? interval : 150
         accountColors = defaults.dictionary(forKey: "colors.accounts") as? [String: Int] ?? [:]

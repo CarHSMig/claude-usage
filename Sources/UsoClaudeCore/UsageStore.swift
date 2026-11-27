@@ -241,6 +241,17 @@ public final class UsageStore: ObservableObject {
         return result
     }
 
+    /// Previsão de esgotar por coluna (mesmas chaves de `freshUsageByColumn`).
+    public func exhaustionByColumn(now: Date = Date()) -> [String: Date] {
+        var result: [String: Date] = [:]
+        for group in columns {
+            if let date = sessionExhaustion(for: representative(of: group), now: now) {
+                result[group.map(\.label).joined(separator: " + ")] = date
+            }
+        }
+        return result
+    }
+
     /// Atualização disparada por clique; ignorada se houve outra há menos de 10 s.
     public func refreshIfIdle(now: Date = Date()) async {
         if let lastRefresh, now.timeIntervalSince(lastRefresh) < Self.clickDebounce { return }

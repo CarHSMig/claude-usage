@@ -234,6 +234,16 @@ struct SettingsView: View {
                     .frame(width: 34, alignment: .trailing)
             }
             PanelRow {
+                label("Avisar antes de esgotar", "Pela previsão no ritmo da última hora")
+                Picker("", selection: $prefs.forecastAlertLead) {
+                    Text("Desligado").tag(TimeInterval(0))
+                    Text("15 min antes").tag(TimeInterval(900))
+                    Text("30 min antes").tag(TimeInterval(1800))
+                    Text("1 h antes").tag(TimeInterval(3600))
+                }
+                .labelsHidden().fixedSize().controlSize(.small)
+            }
+            PanelRow {
                 label("Avisar quando um limite renovar", "Já indica a outra conta com folga")
                 Toggle("", isOn: $prefs.notifyRenewals).toggleStyle(.switch).labelsHidden().controlSize(.small)
             }

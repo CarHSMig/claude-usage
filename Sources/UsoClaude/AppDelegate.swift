@@ -212,8 +212,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         guard !usages.isEmpty else { return }
         let defaults = UserDefaults.standard
         var notified = defaults.dictionary(forKey: Self.notifiedKey) as? [String: Double] ?? [:]
+        let now = Date()
         let alerts = evaluateAlerts(usages, notified: &notified, threshold: prefs.alertThreshold,
-                                    notifyRenewals: prefs.notifyRenewals, now: Date(), calendar: .current)
+                                    notifyRenewals: prefs.notifyRenewals, now: now, calendar: .current)
+            + evaluateForecastAlerts(store.exhaustionByColumn(now: now), usages: usages, notified: &notified,
+                                     lead: prefs.forecastAlertLead, now: now)
         defaults.set(notified, forKey: Self.notifiedKey)
         alerts.forEach(post)
     }

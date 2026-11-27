@@ -77,3 +77,28 @@ public func evaluateAlerts(_ usages: [String: Usage], notified: inout [String: D
     }
     return alerts
 }
+
+/// Aviso de previsão: quando a sessão de uma conta deve esgotar em até `lead` segundos (no ritmo da última hora),
+/// um aviso por janela de sessão, indicando outra conta com folga. `lead` 0 desliga. `notified` usa a chave
+/// "conta.forecast" com o fim da janela em minutos, no mesmo dicionário dos avisos de limite.
+public func evaluateForecastAlerts(_ exhaustions: [String: Date], usages: [String: Usage], notified: inout [String: Double],
+                                   lead: TimeInterval, now: Date, calendar: Calendar = .current) -> [LimitAlert] {
+    guard lead > 0 else { return [] }
+    var alerts: [LimitAlert] = []
+    for label in exhaustions.keys.sorted() {
+        guard let date = exhaustions[label], let usage = usages[label], date.timeIntervalSince(now) <= lead else { continue }
+        let key = "\(label).forecast"
+        let id = usage.session.resetsAt.map { ($0.timeIntervalSince1970 / 60).rounded() } ?? -1
+        guard notified[key] != id else { continue }
+        notified[key] = id
+        let others = usages.filter { $0.key != label }
+        var body = "No ritmo atual."
+        if let pick = recommended(others, exhausting: Set(exhaustions.keys)), let other = others[pick] {
+            body += " Use a \(pick) (sessão \(100 - displayPercent(other.session.utilization))% livre)."
+        } else {
+            body += " Nenhuma outra conta com folga."
+        }
+        alerts.append(LimitAlert(title: "\(label): sessão acaba ~\(clockText(date, calendar: calendar))", body: body))
+    }
+    return alerts
+}
