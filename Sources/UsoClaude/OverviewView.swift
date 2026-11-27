@@ -15,6 +15,7 @@ struct OverviewView: View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             VStack(alignment: .leading, spacing: compact ? 8 : 10) {
                 if !compact, let callout = callout(now: context.date) { callout }
+                if !compact { mismatchNotice }
                 ForEach(store.columns, id: \.first!.label) { group in
                     AccountCard(store: store, prefs: prefs, group: group, now: context.date, compact: compact)
                 }
@@ -55,6 +56,25 @@ struct OverviewView: View {
             .overlay(RoundedRectangle(cornerRadius: palette.radius).stroke(palette.line))
             .padding(.bottom, 4)
         )
+    }
+
+    /// Projeto de um lado (trabalho/pessoal) usando conta do outro lado, hoje.
+    @ViewBuilder private var mismatchNotice: some View {
+        let isToday: Bool = {
+            if case .day(let date) = hours.period { return hours.calendar.isDateInToday(date) }
+            return false
+        }()
+        if isToday, let first = tagMismatches(hours.listProjects, accountTags: prefs.accountTags,
+                                               projectTags: prefs.projectTags).first {
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.left.arrow.right").foregroundStyle(palette.warn)
+                Text("\(first.project) usou a conta \(first.account) hoje (\(formatHours(first.seconds)))")
+                    .foregroundStyle(palette.text2)
+            }
+            .font(.system(size: 12))
+            .padding(.horizontal, 12).padding(.bottom, 2)
+            .help("O projeto e a conta estão marcados com usos diferentes (trabalho/pessoal) em Ajustes.")
+        }
     }
 
     private var stats: some View {

@@ -227,3 +227,37 @@ public func weekElapsedFraction(now: Date, calendar: Calendar) -> Double {
     guard let week = calendar.dateInterval(of: .weekOfYear, for: now) else { return 1 }
     return min(max(now.timeIntervalSince(week.start) / week.duration, 0), 1)
 }
+
+/// Para que lado a conta ou o projeto é usado.
+public enum UsageTag: String, Codable, CaseIterable, Sendable {
+    case work, personal
+    public var title: String { self == .work ? "Trabalho" : "Pessoal" }
+}
+
+/// Horas de um projeto feitas com uma conta de rótulo diferente (ex.: projeto de trabalho na conta pessoal).
+public struct TagMismatch: Equatable, Sendable {
+    public let project: String
+    public let account: String
+    public let seconds: TimeInterval
+
+    public init(project: String, account: String, seconds: TimeInterval) {
+        self.project = project
+        self.account = account
+        self.seconds = seconds
+    }
+}
+
+/// Pares projeto/conta com os dois rótulos definidos e diferentes, do maior tempo para o menor.
+public func tagMismatches(_ projects: [ProjectRow], accountTags: [String: UsageTag],
+                          projectTags: [String: UsageTag]) -> [TagMismatch] {
+    var found: [TagMismatch] = []
+    for project in projects {
+        guard let projectTag = projectTags[project.project] else { continue }
+        for (account, seconds) in project.byAccount where seconds > 0 {
+            if let accountTag = accountTags[account], accountTag != projectTag {
+                found.append(TagMismatch(project: project.project, account: account, seconds: seconds))
+            }
+        }
+    }
+    return found.sorted { $0.seconds > $1.seconds }
+}

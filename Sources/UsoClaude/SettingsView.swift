@@ -126,6 +126,8 @@ struct SettingsView: View {
                     prefs.accountColors[drafts[index].original ?? drafts[index].label] = color
                 }
                 Spacer()
+                tagPicker(Binding(get: { prefs.accountTagsRaw[drafts[index].original ?? drafts[index].label] ?? "" },
+                                  set: { prefs.accountTagsRaw[drafts[index].original ?? drafts[index].label] = $0.isEmpty ? nil : $0 }))
                 PlainButton(title: "Remover", primary: false, destructive: true) {
                     drafts.remove(at: index)
                     editing = nil
@@ -197,19 +199,31 @@ struct SettingsView: View {
 
     private var projectsGroup: some View {
         group("Projetos", footer: hours.listProjects.isEmpty ? "Os projetos aparecem aqui quando houver horas no período aberto em Horas."
-                                : "Meta: horas por semana; aparece na aba Horas, na visão Semana.") {
+                                : "Uso: trabalho ou pessoal, para o aviso de conta trocada. Meta: horas por semana, na visão Semana das Horas.") {
             ForEach(Array(hours.listProjects.prefix(12).enumerated()), id: \.element.id) { index, project in
                 PanelRow(first: index == 0) {
                     Dot(color: palette.series(prefs.projectColorIndex(project.project)), size: 9, square: true)
                     Text(project.project).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
                     Spacer()
                     swatches(selected: prefs.projectColorIndex(project.project)) { prefs.projectColors[project.project] = $0 }
+                    tagPicker(Binding(get: { prefs.projectTagsRaw[project.project] ?? "" },
+                                      set: { prefs.projectTagsRaw[project.project] = $0.isEmpty ? nil : $0 }))
                     TextField("", value: budgetBinding(project.project), format: .number, prompt: Text("meta"))
                         .textFieldStyle(.roundedBorder).frame(width: 52).controlSize(.small)
                         .help("Meta semanal de horas (vazio = sem meta)")
                 }
             }
         }
+    }
+
+    /// Uso trabalho/pessoal; vazio = sem rótulo (não entra no aviso de conta trocada).
+    private func tagPicker(_ selection: Binding<String>) -> some View {
+        Picker("", selection: selection) {
+            Text("Uso: —").tag("")
+            ForEach(UsageTag.allCases, id: \.self) { Text($0.title).tag($0.rawValue) }
+        }
+        .labelsHidden().fixedSize().controlSize(.small)
+        .help("Trabalho ou pessoal: o app avisa quando um projeto usa uma conta do outro lado")
     }
 
     private func budgetBinding(_ project: String) -> Binding<Double?> {

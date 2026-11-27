@@ -46,6 +46,11 @@ final class Preferences: ObservableObject {
     /// Índice da cor (em `Palette.series`) por conta e por projeto; sem entrada, vale a ordem / um índice estável.
     @Published var accountColors: [String: Int] { didSet { defaults.set(accountColors, forKey: "colors.accounts") } }
     @Published var projectColors: [String: Int] { didSet { defaults.set(projectColors, forKey: "colors.projects") } }
+    /// Rótulo trabalho/pessoal por conta e por projeto (valores de `UsageTag`).
+    @Published var accountTagsRaw: [String: String] { didSet { defaults.set(accountTagsRaw, forKey: "tags.accounts") } }
+    @Published var projectTagsRaw: [String: String] { didSet { defaults.set(projectTagsRaw, forKey: "tags.projects") } }
+    var accountTags: [String: UsageTag] { accountTagsRaw.compactMapValues(UsageTag.init(rawValue:)) }
+    var projectTags: [String: UsageTag] { projectTagsRaw.compactMapValues(UsageTag.init(rawValue:)) }
     /// Meta semanal de horas por projeto (sem entrada = sem meta).
     @Published var projectBudgets: [String: Double] { didSet { defaults.set(projectBudgets, forKey: "budgets.projects") } }
 
@@ -64,6 +69,8 @@ final class Preferences: ObservableObject {
         refreshInterval = interval > 0 ? interval : 150
         accountColors = defaults.dictionary(forKey: "colors.accounts") as? [String: Int] ?? [:]
         projectColors = defaults.dictionary(forKey: "colors.projects") as? [String: Int] ?? [:]
+        accountTagsRaw = defaults.dictionary(forKey: "tags.accounts") as? [String: String] ?? [:]
+        projectTagsRaw = defaults.dictionary(forKey: "tags.projects") as? [String: String] ?? [:]
         projectBudgets = defaults.dictionary(forKey: "budgets.projects") as? [String: Double] ?? [:]
     }
 
