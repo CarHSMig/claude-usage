@@ -1,0 +1,1468 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-27T18:44:13+00:00",
+  "title": "Design System: Uso Claude",
+  "extensions": {
+    "colorMeta": {
+      "grafite-escuro-bg": {
+        "role": "neutral",
+        "displayName": "Fundo (Grafite escuro)",
+        "canonical": "#141518",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#242526",
+          "#414244",
+          "#606164",
+          "#818286",
+          "#A4A5A8",
+          "#C8C9CB",
+          "#EEEEF0"
+        ]
+      },
+      "grafite-escuro-side": {
+        "role": "neutral",
+        "displayName": "Barra lateral (Grafite escuro)",
+        "canonical": "#1A1B1F",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#242527",
+          "#414245",
+          "#606165",
+          "#818287",
+          "#A4A5A8",
+          "#C8C9CC",
+          "#EEEEF0"
+        ]
+      },
+      "grafite-escuro-surface": {
+        "role": "neutral",
+        "displayName": "Superfície (Grafite escuro)",
+        "canonical": "#1E1F24",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#242527",
+          "#414246",
+          "#606166",
+          "#818288",
+          "#A4A5A9",
+          "#C8C9CC",
+          "#EEEEF0"
+        ]
+      },
+      "grafite-escuro-surface2": {
+        "role": "neutral",
+        "displayName": "Superfície 2 (Grafite escuro)",
+        "canonical": "#25262C",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#242528",
+          "#414246",
+          "#606167",
+          "#818288",
+          "#A4A5AA",
+          "#C8C9CD",
+          "#EEEEF0"
+        ]
+      },
+      "grafite-escuro-hover": {
+        "role": "neutral",
+        "displayName": "Hover (Grafite escuro)",
+        "canonical": "#2A2C33",
+        "tonalRamp": [
+          "#0B0B0D",
+          "#242528",
+          "#404247",
+          "#5F6168",
+          "#80828A",
+          "#A3A5AB",
+          "#C8C9CD",
+          "#EDEEF1"
+        ]
+      },
+      "grafite-escuro-line": {
+        "role": "neutral",
+        "displayName": "Filete (Grafite escuro)",
+        "canonical": "#2C2E35",
+        "tonalRamp": [
+          "#0B0B0D",
+          "#242528",
+          "#404247",
+          "#5F6168",
+          "#808289",
+          "#A3A5AB",
+          "#C8C9CD",
+          "#EDEEF1"
+        ]
+      },
+      "grafite-escuro-line2": {
+        "role": "neutral",
+        "displayName": "Filete forte (Grafite escuro)",
+        "canonical": "#383A42",
+        "tonalRamp": [
+          "#0B0B0D",
+          "#242528",
+          "#404247",
+          "#5F6169",
+          "#80828A",
+          "#A3A5AB",
+          "#C8C9CE",
+          "#EDEEF1"
+        ]
+      },
+      "grafite-escuro-text": {
+        "role": "neutral",
+        "displayName": "Texto (Grafite escuro)",
+        "canonical": "#ECEDEF",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252526",
+          "#414243",
+          "#606163",
+          "#818284",
+          "#A4A5A6",
+          "#C9C9CA",
+          "#EEEEEF"
+        ]
+      },
+      "grafite-escuro-text2": {
+        "role": "neutral",
+        "displayName": "Texto 2 (Grafite escuro)",
+        "canonical": "#B4B7BF",
+        "tonalRamp": [
+          "#0B0B0D",
+          "#242528",
+          "#404246",
+          "#5F6167",
+          "#808289",
+          "#A3A5AA",
+          "#C7C9CD",
+          "#EDEEF1"
+        ]
+      },
+      "grafite-escuro-muted": {
+        "role": "neutral",
+        "displayName": "Apagado (Grafite escuro)",
+        "canonical": "#8A8E98",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232529",
+          "#3F4248",
+          "#5E6169",
+          "#7F828B",
+          "#A2A5AC",
+          "#C7C9CE",
+          "#EDEEF1"
+        ]
+      },
+      "grafite-escuro-accent": {
+        "role": "primary",
+        "displayName": "Índigo de Sinal (Grafite escuro)",
+        "canonical": "#7C8CFF",
+        "tonalRamp": [
+          "#06081E",
+          "#1B1F4C",
+          "#32397E",
+          "#4B55B5",
+          "#6977DC",
+          "#909FEE",
+          "#B9C6FF",
+          "#E5EDFF"
+        ]
+      },
+      "grafite-escuro-accent-soft": {
+        "role": "primary",
+        "displayName": "Índigo suave (Grafite escuro)",
+        "canonical": "rgba(124, 140, 255, 0.14)",
+        "tonalRamp": [
+          "#06081E",
+          "#1B1F4C",
+          "#32397E",
+          "#4B55B5",
+          "#6977DC",
+          "#909FEE",
+          "#B9C6FF",
+          "#E5EDFF"
+        ],
+        "note": "Cor translúcida sobre o fundo; a rampa ignora a opacidade."
+      },
+      "grafite-escuro-fill": {
+        "role": "neutral",
+        "displayName": "Preenchimento da barra (Grafite escuro)",
+        "canonical": "#D7D9DE",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#242527",
+          "#414245",
+          "#606165",
+          "#818286",
+          "#A4A5A8",
+          "#C8C9CB",
+          "#EEEEF0"
+        ]
+      },
+      "grafite-escuro-track": {
+        "role": "neutral",
+        "displayName": "Trilho (Grafite escuro)",
+        "canonical": "#2E3038",
+        "tonalRamp": [
+          "#0B0B0D",
+          "#242529",
+          "#404247",
+          "#5F6169",
+          "#80828A",
+          "#A3A5AB",
+          "#C7C9CE",
+          "#EDEEF1"
+        ]
+      },
+      "grafite-escuro-warn": {
+        "role": "tertiary",
+        "displayName": "Âmbar de Aviso (Grafite escuro)",
+        "canonical": "#F5A524",
+        "tonalRamp": [
+          "#160700",
+          "#3B1D00",
+          "#643500",
+          "#904F00",
+          "#B57100",
+          "#CF9A53",
+          "#E8C292",
+          "#FFEBD0"
+        ]
+      },
+      "grafite-escuro-warn-soft": {
+        "role": "tertiary",
+        "displayName": "Âmbar suave (Grafite escuro)",
+        "canonical": "rgba(245, 165, 36, 0.14)",
+        "tonalRamp": [
+          "#160700",
+          "#3B1D00",
+          "#643500",
+          "#904F00",
+          "#B57100",
+          "#CF9A53",
+          "#E8C292",
+          "#FFEBD0"
+        ],
+        "note": "Cor translúcida sobre o fundo; a rampa ignora a opacidade."
+      },
+      "grafite-escuro-crit": {
+        "role": "tertiary",
+        "displayName": "Vermelho Crítico (Grafite escuro)",
+        "canonical": "#F2555A",
+        "tonalRamp": [
+          "#1C0203",
+          "#48090F",
+          "#79161F",
+          "#AE2430",
+          "#D64D51",
+          "#ED817F",
+          "#FFB2AE",
+          "#FFE1DF"
+        ]
+      },
+      "grafite-escuro-crit-soft": {
+        "role": "tertiary",
+        "displayName": "Vermelho suave (Grafite escuro)",
+        "canonical": "rgba(242, 85, 90, 0.14)",
+        "tonalRamp": [
+          "#1C0203",
+          "#48090F",
+          "#79161F",
+          "#AE2430",
+          "#D64D51",
+          "#ED817F",
+          "#FFB2AE",
+          "#FFE1DF"
+        ],
+        "note": "Cor translúcida sobre o fundo; a rampa ignora a opacidade."
+      },
+      "grafite-escuro-ok": {
+        "role": "tertiary",
+        "displayName": "Verde de Folga (Grafite escuro)",
+        "canonical": "#3DD68C",
+        "tonalRamp": [
+          "#001004",
+          "#003014",
+          "#005328",
+          "#00793D",
+          "#009C5D",
+          "#61BB89",
+          "#9ED9B5",
+          "#D7F8E3"
+        ]
+      },
+      "grafite-escuro-ok-soft": {
+        "role": "tertiary",
+        "displayName": "Verde suave (Grafite escuro)",
+        "canonical": "rgba(61, 214, 140, 0.12)",
+        "tonalRamp": [
+          "#001004",
+          "#003014",
+          "#005328",
+          "#00793D",
+          "#009C5D",
+          "#61BB89",
+          "#9ED9B5",
+          "#D7F8E3"
+        ],
+        "note": "Cor translúcida sobre o fundo; a rampa ignora a opacidade."
+      },
+      "grafite-escuro-serie-1": {
+        "role": "secondary",
+        "displayName": "Série 1 (Grafite escuro)",
+        "canonical": "#7C8CFF",
+        "tonalRamp": [
+          "#06081E",
+          "#1B1F4C",
+          "#32397E",
+          "#4B55B5",
+          "#6977DC",
+          "#909FEE",
+          "#B9C6FF",
+          "#E5EDFF"
+        ]
+      },
+      "grafite-escuro-serie-2": {
+        "role": "secondary",
+        "displayName": "Série 2 (Grafite escuro)",
+        "canonical": "#E879A6",
+        "tonalRamp": [
+          "#17040C",
+          "#3E1426",
+          "#692744",
+          "#983C64",
+          "#BD5E85",
+          "#D78AA7",
+          "#EFB7CB",
+          "#FFE4EF"
+        ]
+      },
+      "grafite-escuro-serie-3": {
+        "role": "secondary",
+        "displayName": "Série 3 (Grafite escuro)",
+        "canonical": "#3DD68C",
+        "tonalRamp": [
+          "#001004",
+          "#003014",
+          "#005328",
+          "#00793D",
+          "#009C5D",
+          "#61BB89",
+          "#9ED9B5",
+          "#D7F8E3"
+        ]
+      },
+      "grafite-escuro-serie-4": {
+        "role": "secondary",
+        "displayName": "Série 4 (Grafite escuro)",
+        "canonical": "#F5A524",
+        "tonalRamp": [
+          "#160700",
+          "#3B1D00",
+          "#643500",
+          "#904F00",
+          "#B57100",
+          "#CF9A53",
+          "#E8C292",
+          "#FFEBD0"
+        ]
+      },
+      "grafite-escuro-serie-5": {
+        "role": "secondary",
+        "displayName": "Série 5 (Grafite escuro)",
+        "canonical": "#5CC8E6",
+        "tonalRamp": [
+          "#000E13",
+          "#002B36",
+          "#004B5C",
+          "#006D86",
+          "#2D90A9",
+          "#6EB0C4",
+          "#A4D2E0",
+          "#DAF4FC"
+        ]
+      },
+      "grafite-escuro-serie-6": {
+        "role": "secondary",
+        "displayName": "Série 6 (Grafite escuro)",
+        "canonical": "#A78BFA",
+        "tonalRamp": [
+          "#0C071B",
+          "#281C46",
+          "#463376",
+          "#674DA9",
+          "#876FCF",
+          "#A898E3",
+          "#CBC0F7",
+          "#EFEAFF"
+        ]
+      },
+      "grafite-claro-bg": {
+        "role": "neutral",
+        "displayName": "Fundo (Grafite claro)",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "grafite-claro-side": {
+        "role": "neutral",
+        "displayName": "Barra lateral (Grafite claro)",
+        "canonical": "#F6F6F7",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616162",
+          "#828283",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEF"
+        ]
+      },
+      "grafite-claro-surface": {
+        "role": "neutral",
+        "displayName": "Superfície (Grafite claro)",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "grafite-claro-surface2": {
+        "role": "neutral",
+        "displayName": "Superfície 2 (Grafite claro)",
+        "canonical": "#F6F6F7",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616162",
+          "#828283",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEF"
+        ]
+      },
+      "grafite-claro-hover": {
+        "role": "neutral",
+        "displayName": "Hover (Grafite claro)",
+        "canonical": "#EFEFF1",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252526",
+          "#424243",
+          "#616162",
+          "#828284",
+          "#A5A5A6",
+          "#C9C9CA",
+          "#EEEEEF"
+        ]
+      },
+      "grafite-claro-line": {
+        "role": "neutral",
+        "displayName": "Filete (Grafite claro)",
+        "canonical": "#E6E6E9",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#252526",
+          "#424243",
+          "#616163",
+          "#828284",
+          "#A5A5A7",
+          "#C9C9CA",
+          "#EEEEEF"
+        ]
+      },
+      "grafite-claro-line2": {
+        "role": "neutral",
+        "displayName": "Filete forte (Grafite claro)",
+        "canonical": "#D9D9DE",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#252527",
+          "#424244",
+          "#616165",
+          "#828286",
+          "#A5A5A8",
+          "#C9C9CB",
+          "#EEEEF0"
+        ]
+      },
+      "grafite-claro-text": {
+        "role": "neutral",
+        "displayName": "Texto (Grafite claro)",
+        "canonical": "#17181C",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#242527",
+          "#414245",
+          "#606165",
+          "#818287",
+          "#A4A5A9",
+          "#C8C9CC",
+          "#EEEEF0"
+        ]
+      },
+      "grafite-claro-text2": {
+        "role": "neutral",
+        "displayName": "Texto 2 (Grafite claro)",
+        "canonical": "#3E4049",
+        "tonalRamp": [
+          "#0B0B0D",
+          "#242529",
+          "#404248",
+          "#5F6169",
+          "#80828B",
+          "#A3A5AC",
+          "#C8C9CE",
+          "#EDEEF1"
+        ]
+      },
+      "grafite-claro-muted": {
+        "role": "neutral",
+        "displayName": "Apagado (Grafite claro)",
+        "canonical": "#6C6F78",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#242529",
+          "#404247",
+          "#5E6169",
+          "#7F828A",
+          "#A3A5AB",
+          "#C7C9CE",
+          "#EDEEF1"
+        ]
+      },
+      "grafite-claro-accent": {
+        "role": "primary",
+        "displayName": "Índigo de Sinal (Grafite claro)",
+        "canonical": "#4352E0",
+        "tonalRamp": [
+          "#050723",
+          "#161D56",
+          "#2A358E",
+          "#3F4FCB",
+          "#5D73F3",
+          "#859DFF",
+          "#B1C6FF",
+          "#E0EDFF"
+        ]
+      },
+      "grafite-claro-accent-soft": {
+        "role": "primary",
+        "displayName": "Índigo suave (Grafite claro)",
+        "canonical": "rgba(67, 82, 224, 0.09)",
+        "tonalRamp": [
+          "#050723",
+          "#161D56",
+          "#2A358E",
+          "#3F4FCB",
+          "#5D73F3",
+          "#859DFF",
+          "#B1C6FF",
+          "#E0EDFF"
+        ],
+        "note": "Cor translúcida sobre o fundo; a rampa ignora a opacidade."
+      },
+      "grafite-claro-fill": {
+        "role": "neutral",
+        "displayName": "Preenchimento da barra (Grafite claro)",
+        "canonical": "#2A2C33",
+        "tonalRamp": [
+          "#0B0B0D",
+          "#242528",
+          "#404247",
+          "#5F6168",
+          "#80828A",
+          "#A3A5AB",
+          "#C8C9CD",
+          "#EDEEF1"
+        ]
+      },
+      "grafite-claro-track": {
+        "role": "neutral",
+        "displayName": "Trilho (Grafite claro)",
+        "canonical": "#ECECEF",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#252526",
+          "#424243",
+          "#616163",
+          "#828284",
+          "#A5A5A7",
+          "#C9C9CA",
+          "#EEEEEF"
+        ]
+      },
+      "grafite-claro-warn": {
+        "role": "tertiary",
+        "displayName": "Âmbar de Aviso (Grafite claro)",
+        "canonical": "#B86E00",
+        "tonalRamp": [
+          "#150700",
+          "#3A1D00",
+          "#633500",
+          "#8F4F00",
+          "#B37123",
+          "#CE9965",
+          "#E7C19D",
+          "#FFEAD5"
+        ]
+      },
+      "grafite-claro-warn-soft": {
+        "role": "tertiary",
+        "displayName": "Âmbar suave (Grafite claro)",
+        "canonical": "#FFF4E0",
+        "tonalRamp": [
+          "#0D0B08",
+          "#28251E",
+          "#474136",
+          "#696051",
+          "#8A8171",
+          "#ABA497",
+          "#CEC8BF",
+          "#F1EEE9"
+        ]
+      },
+      "grafite-claro-crit": {
+        "role": "tertiary",
+        "displayName": "Vermelho Crítico (Grafite claro)",
+        "canonical": "#D1242F",
+        "tonalRamp": [
+          "#1D0102",
+          "#4A050A",
+          "#7C0F17",
+          "#B21B25",
+          "#DB4747",
+          "#F17E78",
+          "#FFB0A9",
+          "#FFE1DC"
+        ]
+      },
+      "grafite-claro-crit-soft": {
+        "role": "tertiary",
+        "displayName": "Vermelho suave (Grafite claro)",
+        "canonical": "#FDECEC",
+        "tonalRamp": [
+          "#0D0A0A",
+          "#292323",
+          "#493F3F",
+          "#6A5E5E",
+          "#8C7F7F",
+          "#ADA2A2",
+          "#CFC7C7",
+          "#F2EDED"
+        ]
+      },
+      "grafite-claro-ok": {
+        "role": "tertiary",
+        "displayName": "Verde de Folga (Grafite claro)",
+        "canonical": "#13804E",
+        "tonalRamp": [
+          "#010F06",
+          "#052D19",
+          "#0D4F2F",
+          "#187347",
+          "#429667",
+          "#78B590",
+          "#ABD5BA",
+          "#DEF6E6"
+        ]
+      },
+      "grafite-claro-ok-soft": {
+        "role": "tertiary",
+        "displayName": "Verde suave (Grafite claro)",
+        "canonical": "#E7F6EE",
+        "tonalRamp": [
+          "#090C0A",
+          "#212624",
+          "#3C4440",
+          "#59645E",
+          "#7A867F",
+          "#9EA8A3",
+          "#C4CBC7",
+          "#EBF0ED"
+        ]
+      },
+      "grafite-claro-serie-1": {
+        "role": "secondary",
+        "displayName": "Série 1 (Grafite claro)",
+        "canonical": "#4352E0",
+        "tonalRamp": [
+          "#050723",
+          "#161D56",
+          "#2A358E",
+          "#3F4FCB",
+          "#5D73F3",
+          "#859DFF",
+          "#B1C6FF",
+          "#E0EDFF"
+        ]
+      },
+      "grafite-claro-serie-2": {
+        "role": "secondary",
+        "displayName": "Série 2 (Grafite claro)",
+        "canonical": "#C2417A",
+        "tonalRamp": [
+          "#19030B",
+          "#420F26",
+          "#6F1F43",
+          "#A03063",
+          "#C75484",
+          "#E084A6",
+          "#F6B3CA",
+          "#FFE2EF"
+        ]
+      },
+      "grafite-claro-serie-3": {
+        "role": "secondary",
+        "displayName": "Série 3 (Grafite claro)",
+        "canonical": "#13804E",
+        "tonalRamp": [
+          "#010F06",
+          "#052D19",
+          "#0D4F2F",
+          "#187347",
+          "#429667",
+          "#78B590",
+          "#ABD5BA",
+          "#DEF6E6"
+        ]
+      },
+      "grafite-claro-serie-4": {
+        "role": "secondary",
+        "displayName": "Série 4 (Grafite claro)",
+        "canonical": "#B86E00",
+        "tonalRamp": [
+          "#150700",
+          "#3A1D00",
+          "#633500",
+          "#8F4F00",
+          "#B37123",
+          "#CE9965",
+          "#E7C19D",
+          "#FFEAD5"
+        ]
+      },
+      "grafite-claro-serie-5": {
+        "role": "secondary",
+        "displayName": "Série 5 (Grafite claro)",
+        "canonical": "#0E7C9C",
+        "tonalRamp": [
+          "#000D14",
+          "#022A36",
+          "#06495D",
+          "#0D6B87",
+          "#3C8EAB",
+          "#75AFC6",
+          "#A8D0E1",
+          "#DCF3FC"
+        ]
+      },
+      "grafite-claro-serie-6": {
+        "role": "secondary",
+        "displayName": "Série 6 (Grafite claro)",
+        "canonical": "#7C4DDB",
+        "tonalRamp": [
+          "#0D0520",
+          "#29164F",
+          "#492B84",
+          "#6A41BD",
+          "#8B65E4",
+          "#AA92F5",
+          "#CCBDFF",
+          "#F0E8FF"
+        ]
+      },
+      "relatorio-escuro-bg": {
+        "role": "neutral",
+        "displayName": "Fundo (Relatório escuro)",
+        "canonical": "#0A0A0A",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-escuro-surface2": {
+        "role": "neutral",
+        "displayName": "Superfície 2 (Relatório escuro)",
+        "canonical": "#161616",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-escuro-hover": {
+        "role": "neutral",
+        "displayName": "Hover (Relatório escuro)",
+        "canonical": "#1C1C1C",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-escuro-line": {
+        "role": "neutral",
+        "displayName": "Filete (Relatório escuro)",
+        "canonical": "#242424",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-escuro-line2": {
+        "role": "neutral",
+        "displayName": "Filete forte (Relatório escuro)",
+        "canonical": "#333333",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-escuro-text": {
+        "role": "neutral",
+        "displayName": "Texto (Relatório escuro)",
+        "canonical": "#EDEDED",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-escuro-text2": {
+        "role": "neutral",
+        "displayName": "Texto 2 (Relatório escuro)",
+        "canonical": "#B5B5B5",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-escuro-muted": {
+        "role": "neutral",
+        "displayName": "Apagado (Relatório escuro)",
+        "canonical": "#8F8F8F",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-escuro-track": {
+        "role": "neutral",
+        "displayName": "Trilho (Relatório escuro)",
+        "canonical": "#222222",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-escuro-serie-1": {
+        "role": "secondary",
+        "displayName": "Série 1 (Relatório escuro)",
+        "canonical": "#EDEDED",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-escuro-serie-2": {
+        "role": "secondary",
+        "displayName": "Série 2 (Relatório escuro)",
+        "canonical": "#8F8F8F",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-escuro-serie-3": {
+        "role": "secondary",
+        "displayName": "Série 3 (Relatório escuro)",
+        "canonical": "#5F5F5F",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-escuro-serie-4": {
+        "role": "secondary",
+        "displayName": "Série 4 (Relatório escuro)",
+        "canonical": "#C4C4C4",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-escuro-serie-5": {
+        "role": "secondary",
+        "displayName": "Série 5 (Relatório escuro)",
+        "canonical": "#777777",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-escuro-serie-6": {
+        "role": "secondary",
+        "displayName": "Série 6 (Relatório escuro)",
+        "canonical": "#A8A8A8",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-claro-bg": {
+        "role": "neutral",
+        "displayName": "Fundo (Relatório claro)",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-claro-surface2": {
+        "role": "neutral",
+        "displayName": "Superfície 2 (Relatório claro)",
+        "canonical": "#F6F6F7",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616162",
+          "#828283",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEF"
+        ]
+      },
+      "relatorio-claro-hover": {
+        "role": "neutral",
+        "displayName": "Hover (Relatório claro)",
+        "canonical": "#F0F0F0",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-claro-line": {
+        "role": "neutral",
+        "displayName": "Filete (Relatório claro)",
+        "canonical": "#EAEAEA",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-claro-line2": {
+        "role": "neutral",
+        "displayName": "Filete forte (Relatório claro)",
+        "canonical": "#D9D9DE",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#252527",
+          "#424244",
+          "#616165",
+          "#828286",
+          "#A5A5A8",
+          "#C9C9CB",
+          "#EEEEF0"
+        ]
+      },
+      "relatorio-claro-text": {
+        "role": "neutral",
+        "displayName": "Texto (Relatório claro)",
+        "canonical": "#111111",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-claro-text2": {
+        "role": "neutral",
+        "displayName": "Texto 2 (Relatório claro)",
+        "canonical": "#3E4049",
+        "tonalRamp": [
+          "#0B0B0D",
+          "#242529",
+          "#404248",
+          "#5F6169",
+          "#80828B",
+          "#A3A5AC",
+          "#C8C9CE",
+          "#EDEEF1"
+        ]
+      },
+      "relatorio-claro-muted": {
+        "role": "neutral",
+        "displayName": "Apagado (Relatório claro)",
+        "canonical": "#6C6F78",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#242529",
+          "#404247",
+          "#5E6169",
+          "#7F828A",
+          "#A3A5AB",
+          "#C7C9CE",
+          "#EDEEF1"
+        ]
+      },
+      "relatorio-claro-track": {
+        "role": "neutral",
+        "displayName": "Trilho (Relatório claro)",
+        "canonical": "#ECECEF",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#252526",
+          "#424243",
+          "#616163",
+          "#828284",
+          "#A5A5A7",
+          "#C9C9CA",
+          "#EEEEEF"
+        ]
+      },
+      "relatorio-claro-serie-1": {
+        "role": "secondary",
+        "displayName": "Série 1 (Relatório claro)",
+        "canonical": "#111111",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-claro-serie-2": {
+        "role": "secondary",
+        "displayName": "Série 2 (Relatório claro)",
+        "canonical": "#8A8A8A",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-claro-serie-3": {
+        "role": "secondary",
+        "displayName": "Série 3 (Relatório claro)",
+        "canonical": "#4D4D4D",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-claro-serie-4": {
+        "role": "secondary",
+        "displayName": "Série 4 (Relatório claro)",
+        "canonical": "#6E6E6E",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-claro-serie-5": {
+        "role": "secondary",
+        "displayName": "Série 5 (Relatório claro)",
+        "canonical": "#2E2E2E",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "relatorio-claro-serie-6": {
+        "role": "secondary",
+        "displayName": "Série 6 (Relatório claro)",
+        "canonical": "#5E5E5E",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Total de horas no topo de Horas de IA (dataFont)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "% de cada barra no cartão da conta (dataFont; 16 pt no compacto)."
+      },
+      "stat": {
+        "displayName": "Stat",
+        "purpose": "Valores dos três atalhos da Visão geral (15 pt no Relatório)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Título da página no cabeçalho do Grafite."
+      },
+      "card-title": {
+        "displayName": "Card title",
+        "purpose": "Nome da conta no cartão."
+      },
+      "nav": {
+        "displayName": "Nav",
+        "purpose": "Barra lateral e abas; 500 quando ativo."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Frase de decisão, botões, nomes de projeto."
+      },
+      "body-small": {
+        "displayName": "Body small",
+        "purpose": "Rótulos das barras, identidade da conta, segmentado."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Rodapés das barras, cabeçalhos de tabela, notas."
+      },
+      "tag": {
+        "displayName": "Tag",
+        "purpose": "Etiquetas de estado, seção Contas, Atualizado às."
+      },
+      "dataFont": {
+        "displayName": "Fonte de dados",
+        "purpose": "Grafite: SF Pro com algarismos tabulares. Relatório: SF Mono. Todo número que muda."
+      }
+    },
+    "shadows": [
+      {
+        "name": "segmento-levantado",
+        "value": "0 1px 1px rgba(0,0,0,0.15)",
+        "purpose": "Só no segmento selecionado do controle segmentado."
+      },
+      {
+        "name": "balao-grafico",
+        "value": "0 6px 10px rgba(0,0,0,0.25)",
+        "purpose": "Só no balão de hover do gráfico de horas."
+      }
+    ],
+    "motion": [
+      {
+        "name": "barra-de-uso",
+        "value": "ease-out 0.4s",
+        "purpose": "Única animação: a barra de uso ao mudar a %."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compacto",
+        "value": "300pt"
+      },
+      {
+        "name": "relatorio",
+        "value": "440pt"
+      },
+      {
+        "name": "grafite",
+        "value": "660pt (barra lateral 184pt + conteúdo 476pt)"
+      }
+    ],
+    "variants": {
+      "grafite": {
+        "radius": "10pt",
+        "segmented": false,
+        "meter": "cápsula contínua 6pt",
+        "dataFont": "SF Pro tabular",
+        "navigation": "barra lateral"
+      },
+      "relatorio": {
+        "radius": "4pt",
+        "segmented": true,
+        "meter": "20 blocos de 8pt, vão 2pt",
+        "dataFont": "SF Mono",
+        "navigation": "abas sublinhadas",
+        "note": "surface, side, accent e fill = bg/text; accentSoft opaco; estados iguais ao Grafite"
+      },
+      "selecao": "Ajustes › Janela › Estilo (Grafite/Relatório) e Aparência (Sistema/Clara/Escura)"
+    },
+    "dockTile": {
+      "plate": "gradiente #2A2C33 → #17181C, canto 27pt em 128pt, contorno branco 8%",
+      "bars": "sessão branco 100%, semana 60%, trilho cinza 24%",
+      "note": "Sempre escuro, independe de variante e aparência."
+    }
+  },
+  "components": [
+    {
+      "name": "Botão primário",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ação principal de um grupo (Salvar e reabrir, Ativar): fundo inverso.",
+      "html": "<button class=\"ds-btn-primary\">Salvar e reabrir</button>",
+      "css": ".ds-btn-primary{font:500 12.5px/1.2 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;color:#141518;background:#ECEDEF;border:1px solid transparent;border-radius:6px;padding:5px 11px;cursor:pointer;transition:opacity .15s} .ds-btn-primary:hover{opacity:.9} .ds-btn-primary:focus-visible{outline:2px solid #7C8CFF;outline-offset:2px} .ds-btn-primary:active{opacity:.8}"
+    },
+    {
+      "name": "Botão secundário",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Ações de apoio (Descartar, Escolher…, Enviar); variante destrutiva em vermelho.",
+      "html": "<div style=\"display:flex;gap:8px\"><button class=\"ds-btn-secondary\">Descartar</button><button class=\"ds-btn-secondary ds-btn-destructive\">Remover</button></div>",
+      "css": ".ds-btn-secondary{font:500 12.5px/1.2 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;color:#ECEDEF;background:#25262C;border:1px solid #383A42;border-radius:6px;padding:5px 11px;cursor:pointer} .ds-btn-secondary:hover{background:#2A2C33} .ds-btn-secondary:focus-visible{outline:2px solid #7C8CFF;outline-offset:2px} .ds-btn-destructive{color:#F2555A}"
+    },
+    {
+      "name": "Botão de ícone",
+      "kind": "button",
+      "refersTo": "icon-button",
+      "description": "Atualizar, compacto, fixar: só ícone, 28 pt, com estado ativo em índigo.",
+      "html": "<div style=\"display:flex;gap:4px\"><button class=\"ds-icon-btn\" aria-label=\"Atualizar\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M20 12a8 8 0 1 1-2.34-5.66\"/><path d=\"M20 4v5h-5\"/></svg></button><button class=\"ds-icon-btn ds-icon-btn--on\" aria-label=\"Desafixar\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M9 3h6l-1 6 3 3v2h-4v7l-1 1-1-1v-7H7v-2l3-3z\"/></svg></button></div>",
+      "css": ".ds-icon-btn{width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:#8A8E98;cursor:pointer} .ds-icon-btn:hover{background:#2A2C33;color:#ECEDEF} .ds-icon-btn:focus-visible{outline:2px solid #7C8CFF;outline-offset:1px} .ds-icon-btn--on{background:rgba(124, 140, 255, 0.14);color:#7C8CFF}"
+    },
+    {
+      "name": "Etiqueta de estado",
+      "kind": "chip",
+      "refersTo": "tag-ok",
+      "description": "Indicada, Sessão crítica, Leitura antiga, Carregando: cápsula de 11 pt.",
+      "html": "<div style=\"display:flex;gap:6px\"><span class=\"ds-tag ds-tag--ok\">Indicada</span><span class=\"ds-tag ds-tag--warn\">Leitura antiga</span><span class=\"ds-tag ds-tag--crit\">Sessão crítica</span><span class=\"ds-tag\">Carregando</span></div>",
+      "css": ".ds-tag{font:500 11px/1.3 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;padding:1.5px 7px;border-radius:999px;color:#B4B7BF;border:1px solid #383A42;white-space:nowrap} .ds-tag--ok{color:#3DD68C;background:rgba(61, 214, 140, 0.12);border-color:transparent} .ds-tag--warn{color:#F5A524;background:rgba(245, 165, 36, 0.14);border-color:transparent} .ds-tag--crit{color:#F2555A;background:rgba(242, 85, 90, 0.14);border-color:transparent}"
+    },
+    {
+      "name": "Navegação lateral",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Barra lateral do Grafite: páginas com ícone, ativa em fundo de hover.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item ds-nav-item--on\" href=\"#\">Visão geral</a><a class=\"ds-nav-item\" href=\"#\">Horas de IA</a><a class=\"ds-nav-item\" href=\"#\">Notas<span class=\"ds-nav-count\">3</span></a><a class=\"ds-nav-item\" href=\"#\">Ajustes</a></nav>",
+      "css": ".ds-nav{width:167px;padding:8px;background:#1A1B1F;display:flex;flex-direction:column;gap:0} .ds-nav-item{font:400 13px/1.3 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;color:#B4B7BF;text-decoration:none;padding:6px 8px;border-radius:6px;display:flex;justify-content:space-between} .ds-nav-item:hover{background:#2A2C33;color:#ECEDEF} .ds-nav-item:focus-visible{outline:2px solid #7C8CFF} .ds-nav-item--on{background:#2A2C33;color:#ECEDEF;font-weight:500} .ds-nav-count{color:#8A8E98;font-variant-numeric:tabular-nums;font-size:11px}"
+    },
+    {
+      "name": "Controle segmentado",
+      "kind": "nav",
+      "refersTo": "segmented",
+      "description": "Dia/Semana/Mês/Período, Estilo, Aparência: trilho tonal com segmento levantado.",
+      "html": "<div class=\"ds-seg\" role=\"tablist\"><button class=\"ds-seg-opt ds-seg-opt--on\">Dia</button><button class=\"ds-seg-opt\">Semana</button><button class=\"ds-seg-opt\">Mês</button><button class=\"ds-seg-opt\">Período</button></div>",
+      "css": ".ds-seg{display:inline-flex;padding:2px;background:#25262C;border:1px solid #2C2E35;border-radius:7px} .ds-seg-opt{font:400 12px/1.2 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;color:#8A8E98;background:transparent;border:0;border-radius:5px;padding:3px 10px;cursor:pointer} .ds-seg-opt:hover{color:#ECEDEF} .ds-seg-opt:focus-visible{outline:2px solid #7C8CFF} .ds-seg-opt--on{background:#141518;color:#ECEDEF;font-weight:500;box-shadow:0 1px 1px rgba(0,0,0,.15)}"
+    },
+    {
+      "name": "Cartão de conta com barra de uso",
+      "kind": "card",
+      "refersTo": "account-card",
+      "description": "Assinatura: nome, etiqueta, % tabular e barra com traço do limite de aviso e hachura de previsão.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-head\"><span class=\"ds-dot\"></span><b>claude</b><span class=\"ds-muted\">voce@pessoal.dev · Max</span></div><div class=\"ds-meter-head\"><span class=\"ds-muted\">Sessão (5 h)</span><span><b class=\"ds-num\">38</b><span class=\"ds-muted\">%</span></span></div><div class=\"ds-meter\"><div class=\"ds-meter-fill\" style=\"width:38%\"></div><div class=\"ds-meter-hatch\" style=\"left:38%\"></div><div class=\"ds-meter-tick\" style=\"left:80%\"></div></div><div class=\"ds-meter-foot\"><span class=\"ds-crit\">Esgota ~18:15</span><span class=\"ds-muted\">renova 18:20</span></div></div>",
+      "css": ".ds-card{font:400 12px/1.3 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;color:#ECEDEF;background:#1E1F24;border:1px solid #2C2E35;border-radius:10px;padding:13px 14px 12px;width:300px} .ds-card:hover{border-color:#383A42} .ds-card-head{display:flex;align-items:center;gap:8px;font-size:13.5px;margin-bottom:12px} .ds-dot{width:7px;height:7px;border-radius:50%;background:#7C8CFF} .ds-muted{color:#8A8E98;font-size:12px;font-weight:400} .ds-meter-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px} .ds-num{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums} .ds-meter{position:relative;height:6px;border-radius:999px;background:#2E3038} .ds-meter-fill{position:absolute;inset:0 auto 0 0;border-radius:999px;background:#D7D9DE;transition:width .4s ease-out} .ds-meter-hatch{position:absolute;top:0;bottom:0;right:0;border-radius:3px;background:repeating-linear-gradient(-45deg,rgba(242,85,90,.75) 0 1.2px,transparent 1.2px 4px)} .ds-meter-tick{position:absolute;top:-3px;bottom:-3px;width:1.5px;margin-left:-.75px;background:#8A8E98;opacity:.6} .ds-meter-foot{display:flex;justify-content:space-between;font-size:11.5px;margin-top:8px} .ds-crit{color:#F2555A;font-weight:500}"
+    },
+    {
+      "name": "Painel de ajustes",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Grupo no estilo dos Ajustes do macOS: título acima, linhas com filete, nota abaixo.",
+      "html": "<div class=\"ds-group\"><div class=\"ds-group-title\">Janela</div><div class=\"ds-panel\"><div class=\"ds-row\"><div><div class=\"ds-row-title\">Estilo</div><div class=\"ds-row-detail\">Barra lateral e cores por conta</div></div><span class=\"ds-row-ctl\">Grafite</span></div><div class=\"ds-row\"><div class=\"ds-row-title\">Aparência</div><span class=\"ds-row-ctl\">Sistema</span></div></div></div>",
+      "css": ".ds-group{font:400 12px/1.3 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;width:340px} .ds-group-title{font-weight:600;color:#B4B7BF;padding:0 2px 6px} .ds-panel{background:#1E1F24;border:1px solid #2C2E35;border-radius:10px} .ds-row{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;padding:9px 12px;box-sizing:border-box} .ds-row+.ds-row{border-top:1px solid #2C2E35} .ds-row-title{font-size:12.5px;font-weight:500;color:#ECEDEF} .ds-row-detail{font-size:11.5px;color:#8A8E98} .ds-row-ctl{color:#B4B7BF}"
+    }
+  ],
+  "narrative": {
+    "northStar": "O painel de instrumentos sóbrio",
+    "overview": "Uma ferramenta de trabalho que fica num canto da tela o dia inteiro, no nível de seriedade de Linear, Raycast e dos Ajustes do macOS. A janela diz a decisão em uma frase (qual conta usar, qual vai esgotar e quando) e mostra os números em barras finas com o limite de aviso marcado. Nada pisca, nada é colorido sem motivo: a cor aparece para identificar uma conta ou para avisar de um estado, nunca para enfeitar.\n\nO sistema tem duas variantes, ambas escolhidas pela pessoa em **Ajustes › Janela › Estilo**, e cada uma tem modo claro e escuro (Ajustes › Janela › Aparência: Sistema, Clara, Escura). **Grafite** é a janela larga (660 pt) com barra lateral, neutros de grafite, um índigo de destaque e uma cor de série por conta. **Relatório** é a janela estreita (440 pt) com abas sublinhadas, preto e branco puros, números em SF Mono e barras segmentadas em 20 blocos. As duas compartilham a mesma estrutura de conteúdo e os mesmos componentes; só a paleta, o raio, a fonte dos dados e a forma da barra mudam. Existe ainda o modo compacto (300 pt), que mostra só os cartões das contas.\n\nEste mundo substituiu uma direção anterior, \"Linhas do metrô\" (prototype/index.html), que foi construída e recusada pela pessoa por não ser profissional e séria o bastante. Toda a cópia da interface é em português do Brasil. O app não usa a marca, o logotipo nem a identidade visual da Anthropic/Claude.",
+    "keyCharacteristics": [
+      "Frase de decisão no topo, números grandes em algarismos tabulares, rótulos pequenos em cinza.",
+      "Filetes de 1 pt separam tudo; não há sombras de profundidade nas superfícies.",
+      "Estados só em âmbar (a partir do limite de aviso, 80% por padrão) e vermelho (a partir de 90%).",
+      "A previsão de esgotar aparece como trecho hachurado em vermelho na barra da sessão, com \"Esgota ~HH:MM\".",
+      "Duas variantes selecionáveis (Grafite e Relatório), cada uma em claro e escuro, mais o modo compacto."
+    ],
+    "rules": [
+      {
+        "name": "The Cor Tem Motivo Rule",
+        "body": "Toda cor fora dos neutros é ou uma série (identifica conta ou projeto) ou um estado (âmbar, vermelho, verde). Nenhuma cor entra por decoração. Componentes nunca usam cor solta: sempre um papel da `Palette`.",
+        "section": "colors"
+      },
+      {
+        "name": "The Barra Neutra Rule",
+        "body": "A barra de uso é neutra (`fill`) até o limite de aviso; vira âmbar ao atingi-lo e vermelha a partir de 90%. Nunca a escada verde/amarelo/vermelho em que toda barra é colorida.",
+        "section": "colors"
+      },
+      {
+        "name": "The Número Tabular Rule",
+        "body": "Todo número que muda (porcentagens, horas, contagens, horários) passa por `dataFont`: algarismos tabulares no Grafite, SF Mono no Relatório. Números nunca dançam quando atualizam.",
+        "section": "typography"
+      },
+      {
+        "name": "The Dois Pesos Rule",
+        "body": "Só regular (400), médio (500) e semibold (600). Destaque dentro de uma frase é negrito no próprio texto (nome da conta, horário, porcentagem), nunca cor.",
+        "section": "typography"
+      },
+      {
+        "name": "The Filete Primeiro Rule",
+        "body": "Separação é feita com filete de 1 pt (`line`) ou com um passo tonal. Cartões, painéis e a janela nunca ganham sombra.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** tirar toda cor da `Palette` da variante ativa; nenhuma cor solta nos componentes.",
+      "**Do** manter a barra neutra até o limite de aviso (80% por padrão, ajustável de 50% a 95%) e marcar esse limite com o traço vertical.",
+      "**Do** mostrar a previsão de esgotar como hachura vermelha mais \"Esgota ~HH:MM\" no rodapé da barra da sessão.",
+      "**Do** passar todo número que muda por `dataFont` (tabular no Grafite, SF Mono no Relatório).",
+      "**Do** separar com filetes de 1 pt e passos tonais; cartões de 10 pt no Grafite e 4 pt no Relatório.",
+      "**Do** escrever a cópia em português do Brasil, curta e explícita sobre o estado (\"Leitura antiga\", \"Pausada até 16:30\").",
+      "**Do** dar a todo botão de ícone uma área de 28 pt, dica e rótulo de VoiceOver.",
+      "**Do** manter Grafite e Relatório com o mesmo conteúdo e os mesmos componentes; a variante muda só paleta, raio, fonte dos dados, forma da barra e navegação."
+    ],
+    "donts": [
+      "**Don't** usar o popover de barras verde/amarelo/vermelho que a categoria inteira usa.",
+      "**Don't** pôr sombra em cartões, painéis ou na janela.",
+      "**Don't** colorir o Relatório: ele é preto e branco; cor só para âmbar, vermelho e verde de estado.",
+      "**Don't** usar a marca, o logotipo ou a identidade visual da Anthropic/Claude.",
+      "**Don't** animar nada além da barra de uso.",
+      "**Don't** voltar à direção \"Linhas do metrô\" (linhas e estações coloridas), recusada pela pessoa."
+    ]
+  }
+}
