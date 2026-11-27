@@ -1,56 +1,45 @@
 import SwiftUI
 import UsoClaudeCore
 
-private let accountPalette: [Color] = [
-    Color(red: 0x6a / 255, green: 0xa7 / 255, blue: 0xff / 255),
-    Color(red: 0xc1 / 255, green: 0x8c / 255, blue: 0xff / 255),
-    Color(red: 0xff / 255, green: 0xa6 / 255, blue: 0x5c / 255),
-    Color(red: 0x4d / 255, green: 0xd0 / 255, blue: 0xc4 / 255),
-    Color(red: 0xff / 255, green: 0x7a / 255, blue: 0xb6 / 255),
-    Color(red: 0xe3 / 255, green: 0xc4 / 255, blue: 0x3b / 255),
-]
-
-/// Cor da conta pela ordem em `accounts.json`; nomes que não estão mais no arquivo (dados antigos) ficam cinza.
-func accountColor(_ label: String) -> Color {
-    guard let index = Account.all.firstIndex(where: { $0.label == label }) else { return Color(white: 0.6) }
-    return accountPalette[index % accountPalette.count]
-}
-
-/// Barras empilhadas por conta (uma por hora no Dia, uma por dia nos demais), com tooltip no hover.
+/// Barras empilhadas por conta (uma por hora no Dia, uma por dia nos demais), com escala, tooltip e seleção.
 struct HoursChart: View {
+    @Environment(\.palette) private var palette
+    @Environment(\.variant) private var variant
     let buckets: [Bucket]
     let accounts: [String]
     let hourly: Bool
     /// Colunas selecionadas (destacadas; as demais ficam apagadas enquanto houver seleção).
     var selected: Set<Int> = []
+    let color: (String) -> Color
     /// Clique numa coluna, pelo índice.
     var onTap: ((Int) -> Void)?
 
     @State private var hovered: Int?
 
-    private var maxTotal: Double { max(buckets.map(\.total).max() ?? 0, 60) }
+    /// Topo da escala em horas cheias (mínimo 1 h), para as linhas de grade caírem em valores redondos.
+    private var scaleHours: Double { max(1, (buckets.map(\.total).max() ?? 0) / 3600).rounded(.up) }
 
     var body: some View {
-        VStack(spacing: 2) {
+        VStack(spacing: 5) {
             GeometryReader { geo in
                 let slot = geo.size.width / CGFloat(max(buckets.count, 1))
                 ZStack(alignment: .topLeading) {
-                    HStack(alignment: .bottom, spacing: min(2, slot * 0.2)) {
+                    grid(width: geo.size.width, height: geo.size.height)
+                    HStack(alignment: .bottom, spacing: min(3, slot * 0.25)) {
                         ForEach(buckets.indices, id: \.self) { i in
                             bar(buckets[i], height: geo.size.height)
-                                .opacity(selected.isEmpty || selected.contains(i) ? 1 : 0.4)
+                                .background(hovered == i ? palette.hover : .clear)
+                                .opacity(selected.isEmpty || selected.contains(i) ? 1 : 0.35)
                                 .overlay(RoundedRectangle(cornerRadius: 2)
-                                    .stroke(Color.white.opacity(selected.contains(i) ? 1 : hovered == i ? 0.6 : 0),
-                                            lineWidth: selected.contains(i) ? 1.5 : 1))
-                                // A coluna inteira é clicável, inclusive a parte vazia acima da barra.
+                                    .stroke(palette.accent, lineWidth: selected.contains(i) ? 1.5 : 0))
                                 .contentShape(Rectangle())
                                 .onTapGesture { onTap?(i) }
                         }
                     }
-                    if let i = hovered, buckets.indices.contains(i) {
+                    if let i = hovered, buckets.indices.contains(i), buckets[i].total > 0 {
                         tooltip(buckets[i])
                             .fixedSize()
-                            .offset(x: min(max(0, CGFloat(i) * slot - 60), geo.size.width - 150), y: -4)
+                            .offset(x: min(max(0, CGFloat(i) * slot - 60), geo.size.width - 170), y: -8)
                             .allowsHitTesting(false)
                     }
                 }
@@ -62,9 +51,32 @@ struct HoursChart: View {
                     }
                 }
             }
-            .frame(height: 70)
+            .frame(height: 96)
+            .overlay(alignment: .bottom) { Rectangle().fill(palette.line).frame(height: 1) }
             axis
         }
+        .accessibilityElement()
+        .accessibilityLabel("Gráfico de horas de IA, \(buckets.count) colunas")
+    }
+
+    private func grid(width: CGFloat, height: CGFloat) -> some View {
+        ZStack(alignment: .topTrailing) {
+            ForEach([1.0, 0.5], id: \.self) { fraction in
+                let y = height * (1 - fraction)
+                Path { p in p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: width, y: y)) }
+                    .stroke(palette.line, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                Text(gridLabel(scaleHours * fraction))
+                    .dataFont(10, variant: variant).foregroundStyle(palette.muted)
+                    .padding(.horizontal, 3)
+                    .background(palette.bg)
+                    .offset(y: y - 7)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func gridLabel(_ hours: Double) -> String {
+        hours == hours.rounded() ? "\(Int(hours))h" : String(format: "%.1fh", hours).replacingOccurrences(of: ".", with: ",")
     }
 
     private func bar(_ bucket: Bucket, height: CGFloat) -> some View {
@@ -73,34 +85,36 @@ struct HoursChart: View {
             ForEach(accounts.reversed(), id: \.self) { account in
                 let seconds = bucket.byAccount[account] ?? 0
                 if seconds > 0 {
-                    Rectangle().fill(accountColor(account))
-                        .frame(height: max(1, height * CGFloat(seconds / maxTotal)))
+                    Rectangle().fill(color(account))
+                        .frame(height: max(1, height * CGFloat(seconds / (scaleHours * 3600))))
                 }
             }
-            if bucket.total == 0 {
-                Rectangle().fill(Color(white: 0.2)).frame(height: 1)
-            }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 2))
+        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 2, topTrailingRadius: 2))
         .frame(maxWidth: .infinity)
     }
 
     private func tooltip(_ bucket: Bucket) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("\(bucketLabel(bucket)) · \(formatHours(bucket.total))").font(.system(size: 10, weight: .semibold))
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 4) {
+                Text(bucketLabel(bucket)).fontWeight(.semibold)
+                Text("· \(formatHours(bucket.total))")
+            }
             ForEach(accounts, id: \.self) { account in
                 if let s = bucket.byAccount[account], s > 0 {
-                    Text("\(account) \(formatHours(s))").font(.system(size: 10))
+                    HStack(spacing: 5) { Dot(color: color(account), size: 6); Text("\(account) \(formatHours(s))") }
                 }
             }
             ForEach(bucket.byProject.sorted { $0.value > $1.value }.prefix(4), id: \.key) { project, s in
-                Text("\(project) \(formatHours(s))").font(.system(size: 10)).foregroundStyle(Color(white: 0.3))
+                Text("\(project) \(formatHours(s))").foregroundStyle(palette.muted)
             }
         }
-        .foregroundStyle(Color(white: 0.07))
-        .padding(6)
-        .background(RoundedRectangle(cornerRadius: 6).fill(Color(white: 0.96)))
-        .shadow(radius: 4)
+        .font(.system(size: 11.5))
+        .foregroundStyle(palette.text)
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 7).fill(palette.surface))
+        .overlay(RoundedRectangle(cornerRadius: 7).stroke(palette.line2))
+        .shadow(color: .black.opacity(0.25), radius: 10, y: 6)
     }
 
     private func bucketLabel(_ bucket: Bucket) -> String {
@@ -108,10 +122,9 @@ struct HoursChart: View {
         formatter.locale = Locale(identifier: "pt_BR")
         if hourly {
             formatter.dateFormat = "HH:mm"
-            let end = bucket.end.addingTimeInterval(-60)
-            return "\(formatter.string(from: bucket.start))–\(formatter.string(from: end))"
+            return "\(formatter.string(from: bucket.start))–\(formatter.string(from: bucket.end.addingTimeInterval(-60)))"
         }
-        formatter.dateFormat = "EEE dd/MM"
+        formatter.dateFormat = "EEE, dd/MM"
         return formatter.string(from: bucket.start).replacingOccurrences(of: ".", with: "")
     }
 
@@ -122,8 +135,8 @@ struct HoursChart: View {
                 if label != axisLabels.last { Spacer() }
             }
         }
-        .font(.system(size: 9))
-        .foregroundStyle(Color(white: 0.45))
+        .dataFont(10.5, variant: variant)
+        .foregroundStyle(palette.muted)
     }
 
     private var axisLabels: [String] {

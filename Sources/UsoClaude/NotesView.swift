@@ -4,6 +4,7 @@ import UsoClaudeCore
 
 /// Aba Notas: uma nota contínua em forma de checklist; os dias anteriores aparecem como snapshots só de leitura.
 struct NotesView: View {
+    @Environment(\.palette) private var palette
     @ObservedObject var notes: NotesStore
     @FocusState private var focused: UUID?
     @State private var keyMonitor: Any?
@@ -14,15 +15,21 @@ struct NotesView: View {
 
     var body: some View {
         let lines = notes.viewedLines
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                navButton("chevron.left", enabled: notes.canGoPrevious) { notes.goPrevious() }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                IconButton(symbol: "chevron.left", label: "Dia anterior", size: 24) { notes.goPrevious() }
+                    .disabled(!notes.canGoPrevious).opacity(notes.canGoPrevious ? 1 : 0.35)
+                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.text)
+                Tag(text: readOnly ? "Só leitura" : "Hoje", style: readOnly ? .neutral : .ok)
                 Spacer()
-                Text(title).font(.system(size: 11, weight: .semibold))
-                badge
-                Spacer()
-                navButton("chevron.right", enabled: notes.canGoNext) { notes.goNext() }
+                if readOnly {
+                    Button("Voltar para hoje") { notes.goToday() }.buttonStyle(.plain)
+                        .font(.system(size: 12)).foregroundStyle(palette.accent)
+                }
+                IconButton(symbol: "chevron.right", label: "Próximo dia", size: 24) { notes.goNext() }
+                    .disabled(!notes.canGoNext).opacity(notes.canGoNext ? 1 : 0.35)
             }
+            .padding(.bottom, 12)
 
             ScrollViewReader { proxy in
                 ScrollView {
@@ -31,10 +38,13 @@ struct NotesView: View {
                             row(line, index: index).id(line.id)
                         }
                     }
+                    .padding(.vertical, 6)
                     // Itens longos quebram em várias linhas, então a altura vem do conteúdo medido, não da contagem.
                     .onGeometryChange(for: CGFloat.self, of: \.size.height) { listHeight = $0 }
                 }
-                .frame(height: min(max(listHeight, rowHeight), 320))
+                .frame(height: min(max(listHeight, rowHeight), 360))
+                .background(RoundedRectangle(cornerRadius: palette.radius).fill(palette.surface))
+                .overlay(RoundedRectangle(cornerRadius: palette.radius).stroke(palette.line))
                 // Com a lista rolando, o item novo (Enter) ou o alcançado pelas setas fica à vista.
                 .onChange(of: focused) { _, id in
                     guard let id else { return }
@@ -44,16 +54,15 @@ struct NotesView: View {
 
             let counts = noteCounts(lines)
             HStack {
-                Text("\(counts.pending) pendente\(counts.pending == 1 ? "" : "s") · \(counts.done) feita\(counts.done == 1 ? "" : "s")")
+                Text("\(counts.pending) \(counts.pending == 1 ? "pendente" : "pendentes") · \(counts.done) \(counts.done == 1 ? "concluída" : "concluídas")")
                 Spacer()
-                Text(readOnly ? "só leitura" : "Enter = novo item · \"Título:\" · \"- obs\"")
+                Text(readOnly ? "Dias anteriores ficam salvos como estavam." : "↩ novo item · “Título:” seção · “- ” observação")
             }
-            .font(.system(size: 9))
-            .foregroundStyle(Color(white: 0.45))
+            .font(.system(size: 11.5))
+            .foregroundStyle(palette.muted)
+            .padding(.top, 8)
         }
-        .font(.system(size: 12))
-        .padding(.horizontal, 12)
-        .padding(.bottom, 10)
+        .font(.system(size: 13))
         .onAppear(perform: installBackspaceMonitor)
         .onDisappear {
             if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
@@ -67,14 +76,6 @@ struct NotesView: View {
         return ReportPeriod.day(date).title(calendar: notes.calendar)
     }
 
-    private var badge: some View {
-        Text(readOnly ? "snapshot" : "hoje")
-            .font(.system(size: 9, weight: .medium))
-            .foregroundStyle(readOnly ? Color(white: 0.7) : Color(red: 0.05, green: 0.16, blue: 0.09))
-            .padding(.horizontal, 6)
-            .background(Capsule().fill(readOnly ? Color(white: 0.25) : Color(red: 0.30, green: 0.76, blue: 0.48)))
-    }
-
     @ViewBuilder private func row(_ line: NoteLine, index: Int) -> some View {
         let kind = noteLineKind(line.text)
         HStack(alignment: .firstTextBaseline, spacing: 7) {
@@ -82,8 +83,8 @@ struct NotesView: View {
             case .item:
                 Button { if !readOnly { edit(index) { $0.done.toggle() } } } label: {
                     Image(systemName: line.done ? "checkmark.square.fill" : "square")
-                        .font(.system(size: 12))
-                        .foregroundStyle(line.done ? Color(red: 0.30, green: 0.76, blue: 0.48) : Color(white: 0.5))
+                        .font(.system(size: 13))
+                        .foregroundStyle(line.done ? palette.text : palette.muted)
                         .frame(width: 16)
                         .contentShape(Rectangle())
                 }
@@ -95,7 +96,7 @@ struct NotesView: View {
 
             if readOnly {
                 Text(line.text)
-                    .modifier(LineStyle(kind: kind, done: line.done))
+                    .modifier(LineStyle(kind: kind, done: line.done, palette: palette))
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
@@ -104,12 +105,14 @@ struct NotesView: View {
                           text: Binding(get: { line.text }, set: { text in edit(index) { $0.text = text } }),
                           axis: .vertical)
                     .textFieldStyle(.plain)
-                    .modifier(LineStyle(kind: kind, done: line.done))
+                    .modifier(LineStyle(kind: kind, done: line.done, palette: palette))
                     .focused($focused, equals: line.id)
                     .onSubmit { insertLine(after: index) }
             }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 3)
+        .padding(.horizontal, 12)
+        .padding(.top, kind == .heading ? 8 : 0)
         .frame(minHeight: rowHeight)
     }
 
@@ -194,16 +197,6 @@ struct NotesView: View {
         return true
     }
 
-    private func navButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).frame(width: 26, height: 20)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .background(RoundedRectangle(cornerRadius: 5).fill(Color(white: 0.18)))
-        .opacity(enabled ? 1 : 0.3)
-        .disabled(!enabled)
-    }
 
     private static let dayParser: DateFormatter = {
         let f = DateFormatter()
@@ -216,15 +209,16 @@ struct NotesView: View {
 private struct LineStyle: ViewModifier {
     let kind: NoteLineKind
     let done: Bool
+    let palette: Palette
 
     func body(content: Content) -> some View {
         switch kind {
         case .heading:
-            content.font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(white: 0.82))
+            content.font(.system(size: 11.5, weight: .semibold)).foregroundStyle(palette.muted)
         case .remark:
-            content.italic().foregroundStyle(Color(white: 0.6))
+            content.font(.system(size: 12)).foregroundStyle(palette.muted)
         case .item:
-            content.strikethrough(done).foregroundStyle(done ? Color(white: 0.48) : Color(white: 0.92))
+            content.strikethrough(done).foregroundStyle(done ? palette.muted : palette.text)
         }
     }
 }

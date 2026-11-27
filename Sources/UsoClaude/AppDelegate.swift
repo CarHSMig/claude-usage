@@ -8,7 +8,7 @@ import os
 private let notifyLog = Logger(subsystem: "com.carlosmigon.usoclaude", category: "notifications")
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, UNUserNotificationCenterDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSMenuDelegate, UNUserNotificationCenterDelegate {
     private var alertsSubscription: AnyCancellable?
     private static let notifiedKey = "limitAlertsNotified"
     private let store = UsageStore(accounts: Account.all, source: LiveUsageSource())
@@ -19,17 +19,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     }()
     private let notes = NotesStore(db: (try? NotesDB(url: DataPaths.database))
         ?? (try! NotesDB(url: FileManager.default.temporaryDirectory.appendingPathComponent("usoclaude-fallback.sqlite"))))
+    private let prefs = Preferences()
     private var panel: FloatingPanel!
     private var dockIcon: DockIcon!
     private var statusItem: NSStatusItem!
     private var accountsWatch: Timer?
+    private var subscriptions: Set<AnyCancellable> = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        prefs.applyAppearance()
+        store.refreshInterval = prefs.refreshInterval
         panel = FloatingPanel()
-        let view = UsageView(store: store, pin: panel.pin, hours: hours, notes: notes,
-                             onTogglePin: { [weak self] in self?.panel.isPinned.toggle() },
-                             onActivateHooks: { [weak self] in self?.confirmHooks(active: true) })
-        panel.setContent(view)
+        let actions = WindowActions(
+            togglePin: { [weak self] in self?.panel.isPinned.toggle() },
+            activateHooks: { [weak self] in self?.confirmHooks(active: true) },
+            settings: SettingsActions(
+                saveAccounts: { [weak self] in self?.saveAccounts($0) },
+                setHooks: { [weak self] in self?.confirmHooks(active: $0) },
+                sendTestAlert: { [weak self] in self?.sendTestAlert() },
+                resetZoom: { [weak self] in self?.panel.resetZoom() },
+                togglePin: { [weak self] in self?.panel.isPinned.toggle() }))
+        panel.setContent(RootView(store: store, hours: hours, notes: notes, prefs: prefs, pin: panel.pin, actions: actions))
         panel.restoreOrigin()
         panel.orderFrontRegardless()
         dockIcon = DockIcon(store: store)
@@ -38,28 +48,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         statusItem.button?.image = NSImage(systemSymbolName: "gauge.with.dots.needle.33percent",
                                            accessibilityDescription: "Uso Claude")
         let menu = NSMenu()
-        menu.addItem(withTitle: "Mostrar/Ocultar janela", action: #selector(toggleWindow), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "Atualizar agora", action: #selector(refreshNow), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "Tamanho original", action: #selector(resetZoom), keyEquivalent: "").target = self
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "Editar contas…", action: #selector(editAccounts), keyEquivalent: "").target = self
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "Ativar registro de horas…", action: #selector(activateHooks), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "Desativar registro de horas…", action: #selector(deactivateHooks), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "Enviar aviso de teste", action: #selector(sendTestAlert), keyEquivalent: "").target = self
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "Sair", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.delegate = self
         statusItem.menu = menu
 
-        // Menu principal mínimo, para o ⌘Q funcionar quando o app está em foco.
+        // Menu principal: ⌘R, ⌘, e ⌘Q com o app em foco, e o menu Editar para copiar e colar nos campos.
         let mainMenu = NSMenu()
         let appItem = NSMenuItem()
         appItem.submenu = NSMenu()
+        appItem.submenu?.addItem(withTitle: "Ajustes…", action: #selector(openSettings), keyEquivalent: ",").target = self
         appItem.submenu?.addItem(withTitle: "Atualizar agora", action: #selector(refreshNow), keyEquivalent: "r").target = self
         appItem.submenu?.addItem(.separator())
         appItem.submenu?.addItem(withTitle: "Sair do Uso Claude", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         mainMenu.addItem(appItem)
+        let editItem = NSMenuItem()
+        editItem.submenu = NSMenu(title: "Editar")
+        editItem.submenu?.addItem(withTitle: "Desfazer", action: Selector(("undo:")), keyEquivalent: "z")
+        editItem.submenu?.addItem(withTitle: "Refazer", action: Selector(("redo:")), keyEquivalent: "Z")
+        editItem.submenu?.addItem(.separator())
+        editItem.submenu?.addItem(withTitle: "Recortar", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editItem.submenu?.addItem(withTitle: "Copiar", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editItem.submenu?.addItem(withTitle: "Colar", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editItem.submenu?.addItem(withTitle: "Selecionar tudo", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        mainMenu.addItem(editItem)
         NSApp.mainMenu = mainMenu
+
+        prefs.$refreshInterval.dropFirst().sink { [weak self] in self?.store.refreshInterval = $0 }.store(in: &subscriptions)
 
         if let warning = Account.loaded.warning { explainAccountsFile(warning) }
         store.start()
@@ -67,6 +80,72 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         notes.start()
         startLimitAlerts()
         if CommandLine.arguments.contains("--test-notification") { sendTestAlert() }
+    }
+
+    /// O menu da barra é montado ao abrir: o uso de cada conta no topo, depois as ações.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        for group in store.columns {
+            let main = store.representative(of: group)
+            var detail = "–"
+            if case .ok(let usage, let stale)? = store.states[main] {
+                detail = "sessão \(displayPercent(usage.session.utilization))% · semana \(displayPercent(usage.weekly.utilization))%"
+                    + (stale ? " (antiga)" : "")
+            }
+            let name = group.map(\.label).joined(separator: " + ")
+            let recommended = store.recommendedLabel.map { label in group.contains { $0.label == label } } ?? false
+            let item = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+            let title = NSMutableAttributedString(string: name + (recommended ? "  ·  indicada" : ""),
+                                                  attributes: [.font: NSFont.menuFont(ofSize: 13)])
+            title.append(NSAttributedString(string: "\n" + detail, attributes: [
+                .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular),
+                .foregroundColor: NSColor.secondaryLabelColor]))
+            item.attributedTitle = title
+            item.isEnabled = false
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Mostrar/Ocultar janela", action: #selector(toggleWindow), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Atualizar agora", action: #selector(refreshNow), keyEquivalent: "").target = self
+        menu.addItem(withTitle: prefs.compact ? "Janela completa" : "Modo compacto", action: #selector(toggleCompact),
+                     keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Ajustes…", action: #selector(openSettings), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Sair", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    }
+
+    @objc private func openSettings() {
+        prefs.compact = false
+        prefs.page = .settings
+        panel.orderFrontRegardless()
+        panel.makeKey()
+    }
+
+    @objc private func toggleCompact() {
+        prefs.compact.toggle()
+        panel.orderFrontRegardless()
+    }
+
+    /// Ajustes › Contas: grava o accounts.json e oferece reabrir (as contas são lidas na abertura do app).
+    private func saveAccounts(_ accounts: [Account]) {
+        do {
+            stopWatchingAccounts()
+            try AccountConfig.save(accounts)
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "Não foi possível salvar as contas"
+            alert.informativeText = (error as? AccountConfigError)?.message ?? error.localizedDescription
+            alert.runModal()
+            return
+        }
+        let alert = NSAlert()
+        alert.messageText = "Contas salvas"
+        alert.informativeText = "Reabrir o Uso Claude agora para usar as contas " + accounts.map(\.label).joined(separator: ", ") + "?"
+        alert.addButton(withTitle: "Reabrir agora")
+        alert.addButton(withTitle: "Depois")
+        NSApp.activate()
+        if alert.runModal() == .alertFirstButtonReturn { relaunch() }
     }
 
     /// Notificação de exemplo, para conferir a aparência e a permissão de notificações.
@@ -133,7 +212,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         guard !usages.isEmpty else { return }
         let defaults = UserDefaults.standard
         var notified = defaults.dictionary(forKey: Self.notifiedKey) as? [String: Double] ?? [:]
-        let alerts = evaluateAlerts(usages, notified: &notified, now: Date(), calendar: .current)
+        let alerts = evaluateAlerts(usages, notified: &notified, threshold: prefs.alertThreshold,
+                                    notifyRenewals: prefs.notifyRenewals, now: Date(), calendar: .current)
         defaults.set(notified, forKey: Self.notifiedKey)
         alerts.forEach(post)
     }
