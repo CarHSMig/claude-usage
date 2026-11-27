@@ -39,6 +39,10 @@ final class Preferences: ObservableObject {
     /// % em que o aviso dispara e a barra fica âmbar.
     @Published var alertThreshold: Double { didSet { defaults.set(alertThreshold, forKey: "alerts.threshold") } }
     @Published var notifyRenewals: Bool { didSet { defaults.set(notifyRenewals, forKey: "alerts.renewals") } }
+    /// Atalho global ⌥⌘U para mostrar/ocultar a janela.
+    @Published var globalHotKey: Bool { didSet { defaults.set(globalHotKey, forKey: "ui.hotkey") } }
+    /// O registro do atalho falhou (outro app já usa ⌥⌘U); só para mostrar nos Ajustes.
+    @Published var hotKeyUnavailable = false
     @Published var menuBarDisplay: MenuBarDisplay { didSet { defaults.set(menuBarDisplay.rawValue, forKey: "ui.menuBar") } }
     /// Antecedência do aviso de previsão (0 = desligado).
     @Published var forecastAlertLead: TimeInterval { didSet { defaults.set(forecastAlertLead, forKey: "alerts.forecastLead") } }
@@ -63,6 +67,7 @@ final class Preferences: ObservableObject {
         let threshold = defaults.double(forKey: "alerts.threshold")
         alertThreshold = threshold > 0 ? threshold : 80
         notifyRenewals = defaults.object(forKey: "alerts.renewals") as? Bool ?? true
+        globalHotKey = defaults.object(forKey: "ui.hotkey") as? Bool ?? true
         menuBarDisplay = MenuBarDisplay(rawValue: defaults.string(forKey: "ui.menuBar") ?? "") ?? .session
         forecastAlertLead = defaults.object(forKey: "alerts.forecastLead") as? Double ?? 1800
         let interval = defaults.double(forKey: "refresh.interval")

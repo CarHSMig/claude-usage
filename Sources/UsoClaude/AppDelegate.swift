@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     private var statusItem: NSStatusItem!
     private var accountsWatch: Timer?
     private var subscriptions: Set<AnyCancellable> = []
+    private var hotKey: GlobalHotKey?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         prefs.applyAppearance()
@@ -82,6 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         store.$refreshing.dropFirst().filter(\.isEmpty)
             .sink { [weak self] _ in DispatchQueue.main.async { try? self?.store.statusSnapshot().write() } }
             .store(in: &subscriptions)
+        prefs.$globalHotKey.sink { [weak self] on in DispatchQueue.main.async { self?.applyHotKey(on) } }.store(in: &subscriptions)
         prefs.$refreshInterval.dropFirst().sink { [weak self] in self?.store.refreshInterval = $0 }.store(in: &subscriptions)
 
         if let warning = Account.loaded.warning { explainAccountsFile(warning) }
@@ -131,6 +133,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         menu.addItem(withTitle: "Ajustes…", action: #selector(openSettings), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Sair", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    }
+
+    private func applyHotKey(_ on: Bool) {
+        hotKey = nil
+        guard on else { prefs.hotKeyUnavailable = false; return }
+        hotKey = GlobalHotKey { [weak self] in self?.toggleWindow() }
+        prefs.hotKeyUnavailable = hotKey == nil
     }
 
     private func updateStatusTitle() {

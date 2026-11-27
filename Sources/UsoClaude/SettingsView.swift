@@ -333,6 +333,11 @@ struct SettingsView: View {
                 .labelsHidden().fixedSize().controlSize(.small)
             }
             PanelRow {
+                label("Mostrar/ocultar com ⌥⌘U",
+                      prefs.hotKeyUnavailable ? "⌥⌘U já está em uso por outro app" : "Funciona com qualquer app em foco")
+                Toggle("", isOn: $prefs.globalHotKey).toggleStyle(.switch).labelsHidden().controlSize(.small)
+            }
+            PanelRow {
                 label("Fixar na frente", "Em todos os apps e em todas as Mesas")
                 Toggle("", isOn: Binding(get: { pin.isPinned }, set: { if $0 != pin.isPinned { actions.togglePin() } }))
                     .toggleStyle(.switch).labelsHidden().controlSize(.small)
