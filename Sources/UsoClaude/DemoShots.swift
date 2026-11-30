@@ -93,8 +93,14 @@ enum DemoShots {
         prefs.projectTagsRaw = ["usage-tokens": "work", "proteo": "work"]
         prefs.projectBudgets = ["usage-tokens": 6]
         let pin = PinState(isPinned: false)
-        let clockify = ClockifyStore(db: db, api: ClockifyClient(key: { nil }, budget: BudgetGate(budget: RequestBudget(), persist: { _ in })),
-                                     stateURL: tmp.appendingPathComponent("clockify.json"), hasKey: { false })
+        let demoAPI = DemoClockifyAPI(day: day, now: now)
+        let clockify = ClockifyStore(db: db, api: demoAPI, stateURL: tmp.appendingPathComponent("clockify.json"), hasKey: { true })
+        let emptyClockify = ClockifyStore(db: db, api: demoAPI, stateURL: tmp.appendingPathComponent("clockify-vazio.json"),
+                                          hasKey: { false })
+        db.setProject("proteo", forCwd: "/demo/proteo")
+        db.insertEvents([HookEvent(ts: now.addingTimeInterval(-50 * 60), event: "UserPromptSubmit", sessionId: "s9",
+                                   cwd: "/demo/proteo", transcriptPath: nil, toolName: nil, notificationType: nil,
+                                   branch: "5806-ajuste-relatorio")], account: "proteo")
         let noop = WindowActions(togglePin: {}, activateHooks: {},
                                  settings: SettingsActions(saveAccounts: { _ in }, setHooks: { _ in }, sendTestAlert: {},
                                                            resetZoom: {}, togglePin: {}))
@@ -115,11 +121,23 @@ enum DemoShots {
             ("relatorio-claro-visao", .report, false, .overview, false),
             ("relatorio-escuro-horas", .report, true, .hours, false),
             ("compacto-escuro", .graphite, true, .overview, true),
+            ("grafite-escuro-clockify", .graphite, true, .clockify, false),
+            ("grafite-claro-clockify", .graphite, false, .clockify, false),
+            ("relatorio-claro-clockify", .report, false, .clockify, false),
         ]
         Task { @MainActor in
             await store.refresh(now: Date().addingTimeInterval(-15 * 60))
             await store.refresh()
             hours.start()
+            clockify.updateConfig {
+                $0.enabledSince = day
+                $0.projectForRepo = ["proteo": "p1", "usage-tokens": "p2"]
+                $0.windows = ["p1": [TagWindow(startMinute: 8 * 60, endMinute: 18 * 60, tagId: "com"),
+                                     TagWindow(startMinute: 18 * 60, endMinute: 22 * 60, tagId: "ext")]]
+            }
+            _ = await clockify.testConnection()
+            await clockify.refreshEntries(force: true)
+            await clockify.tick()
             try? await Task.sleep(for: .seconds(1.5))
             try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
             for (name, variant, dark, page, compact) in shots {
@@ -139,6 +157,31 @@ enum DemoShots {
                 try? rep.representation(using: .png, properties: [:])?.write(to: output.appendingPathComponent("\(name).png"))
                 print("salvo \(name).png \(Int(size.width))x\(Int(size.height))")
             }
+            // Peças do Clockify fora da janela: a seção dos Ajustes e o estado sem conta.
+            for (name, dark, view) in [
+                ("ajustes-clockify", true, AnyView(VStack(alignment: .leading, spacing: 18) {
+                    ClockifySettingsGroup(clockify: clockify, hooksActive: true, activateHooks: {})
+                })),
+                ("clockify-sem-conta", false, AnyView(ClockifyView(clockify: emptyClockify, prefs: prefs))),
+            ] {
+                NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+                let palette = Palette.make(.graphite, dark: dark)
+                let piece = NSHostingView(rootView: view.padding(18).frame(width: 476).background(palette.bg)
+                    .foregroundStyle(palette.text).environment(\.palette, palette).environment(\.variant, .graphite))
+                window.contentView = piece
+                window.appearance = NSApp.appearance
+                try? await Task.sleep(for: .milliseconds(400))
+                let size = piece.fittingSize
+                window.setContentSize(size)
+                piece.frame = NSRect(origin: .zero, size: size)
+                piece.layoutSubtreeIfNeeded()
+                try? await Task.sleep(for: .milliseconds(300))
+                if let rep = piece.bitmapImageRepForCachingDisplay(in: piece.bounds) {
+                    piece.cacheDisplay(in: piece.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: output.appendingPathComponent("\(name).png"))
+                    print("salvo \(name).png \(Int(size.width))x\(Int(size.height))")
+                }
+            }
             let dock = NSHostingView(rootView: DockTileView(store: store).frame(width: 128, height: 128))
             window.contentView = dock
             window.setContentSize(NSSize(width: 128, height: 128))
@@ -153,5 +196,68 @@ enum DemoShots {
             NSApp.terminate(nil)
         }
     }
+}
+
+/// Clockify de mentira para as capturas: dois projetos, duas etiquetas e um dia de entradas.
+final class DemoClockifyAPI: ClockifyAPI, @unchecked Sendable {
+    private let lock = NSLock()
+    private var entries: [String: CKTimeEntry] = [:]
+    private var counter = 0
+
+    init(day: Date, now: Date) {
+        // Horários relativos a agora (em blocos de 15 min), para as capturas terem um dia cheio a qualquer hora.
+        let anchor = floorQuarter(now, calendar: .current)
+        func at(_ h: Double) -> Date { anchor.addingTimeInterval(h * 3600) }
+        let seed: [(String, String, String, Double, Double, [String])] = [
+            ("d1", "Auditoria PR 5735", "p1", -5, -3.25, ["com"]),
+            ("d2", "Redesenho da janela", "p2", -3.25, -2, []),
+            ("d3", "5790-filtro-relatorios", "p1", -2, -1, ["com"]),
+            ("d4", "Reunião de planejamento", "p1", -26, -25, ["com"]),
+        ]
+        _ = day
+        for (id, text, project, start, end, tags) in seed {
+            entries[id] = CKTimeEntry(id: id, description: text, projectId: project, taskId: nil, tagIds: tags, billable: false,
+                                      timeInterval: CKInterval(start: at(start), end: at(end)))
+        }
+    }
+
+    private func list() -> [CKTimeEntry] { lock.withLock { Array(entries.values) } }
+
+    func user(priority: RequestPriority) async throws -> CKUser { CKUser(id: "u", name: "Você", activeWorkspace: "w") }
+    func workspaces(priority: RequestPriority) async throws -> [CKWorkspace] { [CKWorkspace(id: "w", name: "Proteo")] }
+    func projects(workspace: String, priority: RequestPriority) async throws -> [CKProject] {
+        [CKProject(id: "p1", name: "Proteo", color: "#03A9F4"), CKProject(id: "p2", name: "Uso Claude", color: "#8BC34A")]
+    }
+    func tags(workspace: String, priority: RequestPriority) async throws -> [CKTag] {
+        [CKTag(id: "com", name: "Comercial"), CKTag(id: "ext", name: "Hora extra")]
+    }
+    func tasks(workspace: String, project: String, priority: RequestPriority) async throws -> [CKTask] {
+        [CKTask(id: "t1", name: "Desenvolvimento", projectId: project), CKTask(id: "t2", name: "Revisão", projectId: project)]
+    }
+    func createTask(workspace: String, project: String, name: String, priority: RequestPriority) async throws -> CKTask {
+        CKTask(id: UUID().uuidString, name: name, projectId: project)
+    }
+    func entries(workspace: String, user: String, from: Date, to: Date, priority: RequestPriority) async throws -> [CKTimeEntry] { list() }
+    func running(workspace: String, user: String, priority: RequestPriority) async throws -> CKTimeEntry? {
+        list().first { $0.timeInterval.end == nil }
+    }
+    func create(workspace: String, _ draft: CKEntryDraft, priority: RequestPriority) async throws -> CKTimeEntry {
+        lock.withLock {
+            counter += 1
+            let e = CKTimeEntry(id: "n\(counter)", description: draft.description, projectId: draft.projectId, taskId: draft.taskId,
+                                tagIds: draft.tagIds, billable: draft.billable, timeInterval: CKInterval(start: draft.start, end: draft.end))
+            entries[e.id] = e
+            return e
+        }
+    }
+    func update(workspace: String, id: String, _ draft: CKEntryDraft, priority: RequestPriority) async throws -> CKTimeEntry {
+        lock.withLock {
+            let e = CKTimeEntry(id: id, description: draft.description, projectId: draft.projectId, taskId: draft.taskId,
+                                tagIds: draft.tagIds, billable: draft.billable, timeInterval: CKInterval(start: draft.start, end: draft.end))
+            entries[id] = e
+            return e
+        }
+    }
+    func delete(workspace: String, id: String, priority: RequestPriority) async throws { _ = lock.withLock { entries.removeValue(forKey: id) } }
 }
 #endif

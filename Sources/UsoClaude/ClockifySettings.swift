@@ -160,10 +160,10 @@ struct ClockifySettingsGroup: View {
 
     @ViewBuilder private var reposRows: some View {
         let repos = clockify.knownRepos()
-        if repos.isEmpty {
-            PanelRow {
-                SettingsLabel(title: "Repositório → projeto", detail: "Os repositórios aparecem aqui depois do primeiro uso do Claude neles")
-            }
+        PanelRow {
+            SettingsLabel(title: "Repositório → projeto",
+                          detail: repos.isEmpty ? "Os repositórios aparecem aqui depois do primeiro uso do Claude neles"
+                                                : "Projeto usado quando o timer inicia sozinho naquele repositório")
         }
         ForEach(repos, id: \.self) { repo in
             PanelRow {

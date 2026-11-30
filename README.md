@@ -159,11 +159,52 @@ A página **Notas** tem uma nota contínua em forma de checklist.
   marcadas; as pendentes continuam. Use ‹ › para ver os dias anteriores (só leitura).
 - Fica no mesmo banco local das horas (`usage.sqlite`), tabelas `notes_live` e `notes_snapshots`.
 
+## Clockify
+
+A página **Clockify** é um tracker do [Clockify](https://clockify.me) dentro do app. Nela dá para iniciar e parar o
+timer, lançar, editar, continuar e apagar entradas, escolher projeto, task e etiquetas, e criar tasks. A semana aparece
+agrupada por dia, com o total por projeto.
+
+**Conectar:** no Clockify, abra *Preferências › Avançado › Gerenciar chaves de API* e gere uma chave. Cole a chave em
+**Ajustes › Clockify** e toque em **Salvar e testar**. A chave fica no Keychain do macOS. Na mesma seção você liga cada
+repositório a um projeto do Clockify e define as etiquetas por horário de cada projeto.
+
+**Timer automático** (precisa do registro de horas ativo):
+
+- Quando você manda um prompt no Claude e **nenhum timer está rodando**, o app inicia um. A descrição é o nome da branch;
+  fora de um repositório git, é o nome da pasta. O projeto é o ligado ao repositório nos Ajustes.
+- Se já houver um timer rodando, inclusive um que você iniciou, o app não faz nada.
+- Depois de **2 h sem atividade do Claude naquela tarefa** (repositório + branch), o timer para. O fim é a hora da
+  última atividade. Esse limite pode ser mudado nos Ajustes.
+- Se você voltar ao mesmo chat depois disso, ou apagar a entrada, o próximo prompt inicia uma entrada nova.
+- Com o app fechado, os eventos continuam gravados. Ao abrir, o app cria as entradas que faltaram, mas só para períodos
+  em que você não tinha nenhuma outra entrada no Clockify.
+
+**Regras das entradas**, para as que o app cria e para as que você salva ou lança pela página:
+
+- **Blocos de 15 min:** o início arredonda para baixo e o fim para cima (9:07–10:52 vira 9:00–11:00), com mínimo de
+  15 min. Uma entrada nunca sobrepõe a vizinha; quando duas encostam, a mais nova cede.
+- **Etiquetas por horário:** cada projeto pode ter faixas, como 08:00–18:00 "Comercial" e 18:00–22:00 "Hora extra", com
+  os dias da semana. Uma entrada que atravessa faixas é dividida, uma entrada por faixa. Etiquetas que você pôs à mão
+  ficam.
+- Entradas que você cria ou mexe só no site do Clockify não são alteradas.
+
+**Limite do plano gratuito:** a API do Clockify aceita **30 pedidos por hora** no plano FREE. Por isso o app nunca fica
+consultando o Clockify:
+
+- A parada automática é decidida pelos eventos locais.
+- O app só pergunta se há timer rodando antes de iniciar um. Se encontrar um seu, espera 15 min para perguntar de novo.
+- A lista é relida ao abrir a página, se tiver mais de 10 min, ou no botão de atualizar. Uma mudança feita no site pode
+  levar esse tempo para aparecer no app.
+- A página e os Ajustes mostram quantos pedidos foram usados na última hora.
+- Se o limite estourar, o app avisa até que horas, e o que ficou pendente (por exemplo, a segunda parte de uma divisão) é
+  gravado quando ele liberar.
+
 ## Privacidade e segurança
 
 - **Credenciais:** o app lê o login do Claude Code no **Keychain** do macOS (pelo comando `security find-generic-password`, o mesmo acesso que o Claude Code tem) e usa o token só para consultar o uso. Ele **não copia nem guarda** o token, e nunca renova login.
-- **Rede:** as únicas chamadas são `GET https://api.anthropic.com/api/oauth/usage` (a cada ciclo) e `GET https://api.anthropic.com/api/oauth/profile` (só quando o login da conta muda, para mostrar e-mail e plano), ambas com o token da conta. Nada é enviado a outros servidores, e o e-mail só é exibido na janela, nunca gravado.
-- **Dados locais:** a lista de contas, as horas e as notas ficam em `~/Library/Application Support/UsoClaude/` (`accounts.json`, `usage.sqlite` e a pasta `events/`). O texto das suas mensagens não é gravado.
+- **Rede:** além do Clockify (só se você conectar a conta, com a sua chave da API, em `api.clockify.me`), as únicas chamadas são `GET https://api.anthropic.com/api/oauth/usage` (a cada ciclo) e `GET https://api.anthropic.com/api/oauth/profile` (só quando o login da conta muda, para mostrar e-mail e plano), ambas com o token da conta. Nada é enviado a outros servidores, e o e-mail só é exibido na janela, nunca gravado.
+- **Dados locais:** a lista de contas, as horas e as notas ficam em `~/Library/Application Support/UsoClaude/` (`accounts.json`, `usage.sqlite`, `clockify.json`, `clockify-budget.json` e a pasta `events/`). O hook grava também o nome da branch de cada evento. O texto das suas mensagens não é gravado.
 - **Settings do Claude Code:** só são alterados se você pedir (**Ativar registro de horas**), com backup e confirmação antes. Dá para desfazer em **Desativar registro de horas**.
 - O endpoint de uso não é documentado oficialmente e pode mudar sem aviso; se parar de funcionar, a janela mostra "sem conexão" (ou "limite de consultas", se o servidor estiver recusando).
 
