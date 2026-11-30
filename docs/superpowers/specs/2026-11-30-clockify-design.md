@@ -40,7 +40,9 @@ Só rotas da API disponíveis no plano gratuito.
 - Interface em português, no sistema visual já existente (variantes Grafite/Relatório/compacto,
   `Palette`, `dataFont`, componentes de `Components.swift`). DESIGN.md é a referência visual.
 - O início automático depende dos hooks das Horas de IA estarem ativos (já existem; `HooksInstaller`).
-- API: `https://api.clockify.me/api/v1`, cabeçalho `X-Api-Key`. Limite ~50 req/s — folgado.
+- API: `https://api.clockify.me/api/v1`, cabeçalho `X-Api-Key`. **Limite do plano FREE: 30 pedidos por
+  hora por workspace** (confirmado na seção "Rate limiting" de docs.clockify.me em 30/11/2026; planos pagos:
+  20 req/s). O design inteiro trabalha dentro de 30/h — ver "Orçamento de pedidos".
 
 ## Abordagens
 
@@ -115,7 +117,7 @@ O estado local de cada entrada automática guarda o id da entrada no Clockify, a
 dos chats que a alimentaram, para a página mostrar de onde ela veio e para a parada saber qual atividade
 conta.
 
-Checagem: a cada ingestão de eventos (o `HoursStore` já roda num timer) e a cada 60 s enquanto houver
+Checagem (local, sem pedido ao Clockify): a cada ingestão de eventos (o `HoursStore` já roda num timer) e a cada 60 s enquanto houver
 entrada automática em andamento.
 
 ### Recuperação com o app fechado
@@ -164,6 +166,30 @@ lançamento manual) e atravessa limites de faixa do seu projeto, o app a divide 
 (a primeira entrada é atualizada, as demais criadas), cada uma com a etiqueta do seu trecho e os mesmos
 descrição, projeto e task. Enquanto em andamento, a entrada fica com a etiqueta da faixa do início.
 
+### Orçamento de pedidos (limite de 30/h)
+
+- O app conta os pedidos feitos na última hora (janela deslizante, guardada em disco para sobreviver a
+  reaberturas). Mostra "N de 30 na última hora" nos Ajustes e na página.
+- Reserva: as ações automáticas (iniciar, parar, dividir) podem usar todo o limite; atualizações da
+  página só acontecem se sobrarem ao menos 6 pedidos. Uma ação pedida pelo usuário (salvar, parar,
+  lançar) sempre tenta.
+- Resposta 429: nada de novo pedido até a janela liberar; a página mostra "Limite do Clockify atingido,
+  volta às HH:MM". Uma ação automática que não pôde rodar fica pendente e roda quando liberar.
+- Nada de consulta periódica ao Clockify. A parada automática é decidida pelos eventos locais e custa
+  só os pedidos de gravação.
+- Cache local: usuário/workspace (na configuração), projetos e etiquetas (na configuração, no botão
+  "atualizar listas" e no máximo 1×/dia), tasks por projeto (ao abrir o seletor, válidas por 1 dia),
+  entradas da semana (ao abrir a página se a última leitura tiver mais de 10 min, e no botão atualizar).
+  Gravações feitas pelo app atualizam o cache com a resposta da API, sem reler.
+- Verificar "nada rodando" antes de iniciar: se o app sabe que a entrada automática dele está rodando,
+  não pergunta. Senão consulta o Clockify; se encontrar um timer do usuário rodando, não pergunta de novo
+  por 15 min. Consequência aceita: um timer iniciado/parado no site pode levar até 15 min para ser
+  percebido.
+- Fechar uma entrada é um único `PUT` (fim arredondado + etiquetas), mais um `POST` por trecho extra
+  da divisão.
+- Mudanças feitas no site só aparecem na página depois de uma atualização (automática a cada 10 min com
+  a página aberta, ou no botão).
+
 ### Página do tracker
 
 Página nova na barra lateral/abas: **Clockify**. Conteúdo:
@@ -186,13 +212,14 @@ Página nova na barra lateral/abas: **Clockify**. Conteúdo:
 - faixas de etiqueta por projeto.
 Se os hooks das Horas de IA não estiverem ativos, a seção diz isso e oferece ativar.
 
-### API usada (verificar contra docs.clockify.me)
+### API usada (conferida no OpenAPI de docs.clockify.me)
 
 - `GET /user` (id, workspace ativo), `GET /workspaces`
 - `GET /workspaces/{ws}/projects`, `GET|POST /workspaces/{ws}/projects/{pid}/tasks`
 - `GET /workspaces/{ws}/tags`
-- `GET /workspaces/{ws}/user/{uid}/time-entries` (com `in-progress=true`, ou `start`/`end`)
-- `POST /workspaces/{ws}/time-entries`, `PUT /workspaces/{ws}/time-entries/{id}`,
+- `GET /workspaces/{ws}/user/{uid}/time-entries` (com `in-progress=true`, ou `start`/`end`, `page-size`)
+- `POST /workspaces/{ws}/time-entries` (start, end?, description, projectId, taskId, tagIds, billable),
+  `PUT /workspaces/{ws}/time-entries/{id}` (`start` obrigatório),
   `DELETE /workspaces/{ws}/time-entries/{id}`, `PATCH /workspaces/{ws}/user/{uid}/time-entries` (parar)
 
 ## Deixado para o construtor
