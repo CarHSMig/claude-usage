@@ -39,6 +39,12 @@ struct ClockifyView: View {
         .task {
             await clockify.refreshEntries(force: false)
             await clockify.refreshLists(force: false)
+            // Com a página aberta, relê a cada 10 min (o orçamento de pedidos decide se dá).
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(600))
+                if Task.isCancelled { break }
+                await clockify.refreshEntries(force: false)
+            }
         }
     }
 

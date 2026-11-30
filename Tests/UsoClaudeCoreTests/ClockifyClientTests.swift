@@ -40,6 +40,10 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
             Self.received[id, default: []].append(copy)
             return Self.replies[id]
         } ?? Reply(status: 500, body: "")
+        if reply.status < 0 {
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+            return
+        }
         let response = HTTPURLResponse(url: request.url!, statusCode: reply.status, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(reply.body.utf8))
@@ -125,4 +129,13 @@ private let entryJSON = #"{"id":"e1","description":"5806","projectId":"p1","task
 @Test func unauthorizedMapsStatus() async throws {
     let (c, _) = client(.init(status: 401, body: ""))
     await #expect(throws: ClockifyError.unauthorized) { _ = try await c.user(priority: .user) }
+}
+
+
+@Test func networkErrorRefundsBudget() async throws {
+    let (session, _) = StubProtocol.session(reply: .init(status: -1, body: ""))
+    let gate = BudgetGate(budget: RequestBudget(), persist: { _ in })
+    let c = ClockifyClient(key: { "k" }, session: session, budget: gate)
+    await #expect(throws: ClockifyError.self) { _ = try await c.user(priority: .user) }
+    #expect(await gate.snapshot.used(now: Date()) == 0)
 }

@@ -132,3 +132,47 @@ private func closed(_ actions: [EngineAction]) -> [EntryPlan] { actions.compactM
     let plan = starts(planClockify(input(now: t(9, 8), [prompt(t(9, 7))]), config: c, calendar: cal)).first
     #expect(plan?.projectId == nil && plan?.tagIds == [])
 }
+
+// MARK: Revisão final
+
+@Test func recoveryReloadsWhenCacheOlderThanBlock() {
+    var i = input(now: t(15, 0), [prompt(t(8, 5)), tool(t(9, 50))])
+    i.entriesFetchedAt = t(7, 0)
+    #expect(planClockify(i, config: config, calendar: cal) == [.loadEntries(from: t(8, 5))])
+    i.entriesFetchedAt = t(14, 0)
+    #expect(closed(planClockify(i, config: config, calendar: cal)).count == 1)
+}
+
+@Test func autoCloseStopsAtGap() {
+    let actions = planClockify(input(now: t(14, 5), [prompt(t(9, 0)), tool(t(10, 0)), prompt(t(14, 0))],
+                                     auto: [running(t(9, 0), last: t(9, 30))], running: .own("a1")), config: config, calendar: cal)
+    #expect(actions.contains(.close(id: "a1", end: t(10, 0))))
+    #expect(actions.contains(.touch(id: "a1", lastActivity: t(10, 0), sessionIds: ["s1"])))
+}
+
+@Test func noStartAfterAllWork() {
+    // Prompts 15:00–16:59 com o timer do usuário rodando até 17:00: nada a iniciar depois.
+    let actions = planClockify(input(now: t(17, 1), [prompt(t(15, 0)), tool(t(16, 59))], known: [entry("u", t(14, 0), t(17, 0))]),
+                               config: config, calendar: cal)
+    #expect(starts(actions).isEmpty)
+    #expect(actions.contains(.advanceCursor(task, to: t(16, 59))))
+}
+
+@Test func startDoesNotOverlapLaterEntry() {
+    let actions = planClockify(input(now: t(10, 41), [prompt(t(9, 50)), prompt(t(10, 40))], known: [entry("m", t(10, 0), t(10, 30))]),
+                               config: config, calendar: cal)
+    #expect(starts(actions).map(\.start) == [t(10, 30)])
+}
+
+@Test func cursorExcludesBoundaryEvent() {
+    // O cursor ficou exatamente num prompt já consumido (que caiu em :15): não pode virar entrada de novo.
+    let actions = planClockify(input(now: t(9, 20), [prompt(t(9, 15))], cursors: [task: t(9, 15)]), config: config, calendar: cal)
+    #expect(actions.isEmpty)
+}
+
+@Test func activityFloorSkipsProcessedHistory() {
+    let i = input(now: t(15, 0), [prompt(t(8, 0)), tool(t(9, 0)), prompt(t(14, 30))], auto: [], cursors: [task: t(9, 0)])
+    #expect(clockifyActivityFloor(i, config: config) == t(13, 0))
+    let withAuto = input(now: t(15, 0), [], auto: [running(t(9, 0), last: t(11, 0))])
+    #expect(clockifyActivityFloor(withAuto, config: config) == t(11, 0))
+}

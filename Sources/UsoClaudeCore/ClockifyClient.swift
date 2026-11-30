@@ -45,6 +45,12 @@ public actor BudgetGate {
         persist(budget)
     }
 
+    /// O pedido não chegou ao Clockify (sem rede): não conta no limite.
+    public func refund() {
+        budget.refundLast()
+        persist(budget)
+    }
+
     public func rateLimited(now: Date) -> Date? {
         budget.rateLimited(now: now)
         persist(budget)
@@ -147,6 +153,7 @@ public final class ClockifyClient: ClockifyAPI {
         }
         let (data, response): (Data, URLResponse)
         do { (data, response) = try await session.data(for: request) } catch {
+            await budget.refund()
             throw ClockifyError.network(error.localizedDescription)
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0

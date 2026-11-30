@@ -21,7 +21,17 @@ public struct RequestBudget: Codable, Sendable, Equatable {
     public func allows(_ priority: RequestPriority, now: Date) -> Bool {
         if let blockedUntil, blockedUntil > now { return false }
         let used = used(now: now)
-        return priority == .refresh ? limit - used >= refreshReserve : used < limit
+        switch priority {
+        case .refresh: return limit - used >= refreshReserve
+        case .automatic: return used < limit
+        // Ação pedida pelo usuário sempre tenta; só um 429 real (acima) bloqueia.
+        case .user: return true
+        }
+    }
+
+    /// Devolve o último pedido (ele nem chegou ao Clockify, ex.: sem rede).
+    public mutating func refundLast() {
+        if !stamps.isEmpty { stamps.removeLast() }
     }
 
     public mutating func record(now: Date) {

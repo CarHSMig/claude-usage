@@ -63,9 +63,12 @@ public struct EngineInput: Sendable {
     public var knownEntries: [CKTimeEntry]
     /// Desde quando o cache de entradas é completo (nil = nada carregado).
     public var entriesCoverFrom: Date?
+    /// Quando o cache foi lido; só vale para recuperar blocos que terminaram antes disso.
+    public var entriesFetchedAt: Date?
 
     public init(now: Date, activity: [(task: TaskKey, event: ActivityEvent)], autoEntries: [AutoEntry],
-                cursors: [TaskKey: Date], running: RunningState, knownEntries: [CKTimeEntry], entriesCoverFrom: Date?) {
+                cursors: [TaskKey: Date], running: RunningState, knownEntries: [CKTimeEntry], entriesCoverFrom: Date?,
+                entriesFetchedAt: Date? = .distantFuture) {
         self.now = now
         self.activity = activity
         self.autoEntries = autoEntries
@@ -73,6 +76,7 @@ public struct EngineInput: Sendable {
         self.running = running
         self.knownEntries = knownEntries
         self.entriesCoverFrom = entriesCoverFrom
+        self.entriesFetchedAt = entriesFetchedAt
     }
 }
 
@@ -114,6 +118,8 @@ private struct Block {
     let start: Date
     let end: Date
     let sessions: Set<String>
+    /// Último prompt do bloco (sinal de que se está trabalhando, não só uma ferramenta terminando).
+    let lastPrompt: Date
 }
 
 /// Decide o que fazer no Clockify a partir da atividade do Claude. Função pura: não fala com a rede.
@@ -125,13 +131,22 @@ public func planClockify(_ input: EngineInput, config: EngineConfig, calendar: C
 
     // 1. Entradas automáticas rodando: acompanham a atividade da própria tarefa e param depois da folga.
     for auto in runningAuto {
-        let events = (byTask[auto.task] ?? []).map(\.event).filter { $0.ts >= auto.start && $0.ts >= config.enabledSince }
-        let last = max(auto.lastActivity, events.map(\.ts).max() ?? auto.lastActivity)
-        let sessions = auto.sessionIds.union(events.map(\.sessionId))
+        let events = (byTask[auto.task] ?? []).map(\.event)
+            .filter { $0.ts > auto.lastActivity && $0.ts >= config.enabledSince }.sorted { $0.ts < $1.ts }
+        // Anda a partir da última atividade conhecida e para na primeira folga maior que o limite
+        // (ex.: o app ficou fechado e o trabalho do dia seguinte não pode esticar esta entrada).
+        var last = auto.lastActivity
+        var sessions = auto.sessionIds
+        var gap = false
+        for event in events {
+            if event.ts.timeIntervalSince(last) > config.idleLimit { gap = true; break }
+            last = event.ts
+            sessions.insert(event.sessionId)
+        }
         if last != auto.lastActivity || sessions != auto.sessionIds {
             actions.append(.touch(id: auto.id, lastActivity: last, sessionIds: sessions))
         }
-        if input.now.timeIntervalSince(last) > config.idleLimit {
+        if gap || input.now.timeIntervalSince(last) > config.idleLimit {
             actions.append(.close(id: auto.id, end: ceilQuarter(last, calendar: calendar)))
         }
     }
@@ -140,15 +155,19 @@ public func planClockify(_ input: EngineInput, config: EngineConfig, calendar: C
     var ended: [Block] = []
     var ongoing: [Block] = []
     for (task, items) in byTask where !runningTasks.contains(task) {
-        let cut = max(config.enabledSince, input.cursors[task] ?? config.enabledSince)
-        let events = items.map(\.event).filter { $0.ts >= cut }.sorted { $0.ts < $1.ts }
+        let cursor = input.cursors[task]
+        // O evento exatamente no cursor já foi consumido.
+        let events = items.map(\.event)
+            .filter { e in e.ts >= config.enabledSince && (cursor.map { e.ts > $0 } ?? true) }
+            .sorted { $0.ts < $1.ts }
         var i = 0
         while i < events.count {
             guard let first = events[i...].firstIndex(where: { $0.event == "UserPromptSubmit" }) else { break }
             var j = first
             while j + 1 < events.count, events[j + 1].ts.timeIntervalSince(events[j].ts) <= config.idleLimit { j += 1 }
             let block = Block(task: task, start: events[first].ts, end: events[j].ts,
-                              sessions: Set(events[first...j].map(\.sessionId)))
+                              sessions: Set(events[first...j].map(\.sessionId)),
+                              lastPrompt: events[first...j].last { $0.event == "UserPromptSubmit" }?.ts ?? events[first].ts)
             if input.now.timeIntervalSince(block.end) > config.idleLimit { ended.append(block) } else { ongoing.append(block) }
             i = j + 1
         }
@@ -165,8 +184,10 @@ public func planClockify(_ input: EngineInput, config: EngineConfig, calendar: C
                                                          end: max($0.timeInterval.start, $0.timeInterval.end ?? input.now)) }
 
     // 3. Blocos encerrados (o app estava fechado ou outro timer rodava): entradas fechadas, sem sobrepor nada.
-    if let earliest = ended.map(\.start).min() {
-        if input.entriesCoverFrom.map({ $0 > earliest }) ?? true {
+    if let earliest = ended.map(\.start).min(), let latestEnd = ended.map(\.end).max() {
+        // O cache só vale se foi lido depois do trabalho a recuperar (o usuário pode ter lançado à mão no site).
+        let stale = input.entriesFetchedAt.map { $0 < latestEnd } ?? true
+        if stale || (input.entriesCoverFrom.map({ $0 > earliest }) ?? true) {
             actions.append(.loadEntries(from: earliest))
         } else {
             for block in ended.sorted(by: { $0.start < $1.start }) {
@@ -190,14 +211,40 @@ public func planClockify(_ input: EngineInput, config: EngineConfig, calendar: C
         case .unknown:
             actions.append(.checkRunning)
         case .none:
-            let previousEnd = occupied.filter { $0.start <= latest.start }.map(\.end).max()
-            if let fit = fitEntry(start: latest.start, end: latest.start, previousEnd: previousEnd, nextStart: nil,
-                                  calendar: calendar) {
+            // Não começa antes do fim de nenhuma entrada já encerrada. Se uma entrada terminou no meio do bloco,
+            // só inicia com um prompt depois dela (senão o trabalho já foi todo registrado por ela).
+            let previousEnd = occupied.filter { $0.start <= input.now }.map(\.end).filter { $0 <= input.now }.max()
+            let promptAfter = previousEnd.map { latest.start >= $0 || latest.lastPrompt >= $0 } ?? true
+            if promptAfter, let fit = fitEntry(start: latest.start, end: latest.start, previousEnd: previousEnd, nextStart: nil,
+                                               calendar: calendar) {
                 actions.append(.start(plan(latest, start: fit.start, end: nil)))
+            } else {
+                actions.append(.advanceCursor(latest.task, to: latest.end))
             }
         case .own, .other:
             break
         }
     }
     return actions
+}
+
+/// Até onde a atividade já não importa: blocos encerrados antes disso já viraram entrada ou foram pulados.
+/// O store só lê eventos a partir daqui (e só avança este ponto depois de um ciclo sem erro).
+public func clockifyActivityFloor(_ input: EngineInput, config: EngineConfig) -> Date {
+    var floor = input.now.addingTimeInterval(-config.idleLimit)
+    for auto in input.autoEntries where auto.running { floor = min(floor, auto.lastActivity) }
+    let byTask = Dictionary(grouping: input.activity, by: \.task)
+    for (task, items) in byTask {
+        let cursor = input.cursors[task]
+        let events = items.map(\.event).filter { e in cursor.map { e.ts > $0 } ?? true }.sorted { $0.ts < $1.ts }
+        // Início do bloco em andamento (a sequência sem folga maior que o limite que chega até agora).
+        guard let last = events.last, input.now.timeIntervalSince(last.ts) <= config.idleLimit else { continue }
+        var start = last.ts
+        for event in events.reversed() {
+            if start.timeIntervalSince(event.ts) > config.idleLimit { break }
+            start = event.ts
+        }
+        floor = min(floor, start)
+    }
+    return max(floor, config.enabledSince)
 }

@@ -37,13 +37,16 @@ public struct ActivityEvent: Sendable, Equatable {
     public let sessionId: String
     public let cwd: String
     public let branch: String?
+    /// Projeto (repositório) já resolvido para a pasta; nil enquanto o app não resolveu.
+    public let project: String?
 
-    public init(ts: Date, event: String, sessionId: String, cwd: String, branch: String?) {
+    public init(ts: Date, event: String, sessionId: String, cwd: String, branch: String?, project: String? = nil) {
         self.ts = ts
         self.event = event
         self.sessionId = sessionId
         self.cwd = cwd
         self.branch = branch
+        self.project = project
     }
 }
 
@@ -121,11 +124,13 @@ public final class HoursDB: @unchecked Sendable {
     public func activity(since: Date) -> [ActivityEvent] {
         queue.sync {
             query("""
-            SELECT ts, event, session_id, cwd, branch FROM events
-            WHERE cwd IS NOT NULL AND ts >= ? ORDER BY ts
+            SELECT e.ts, e.event, e.session_id, e.cwd, e.branch, p.project FROM events e
+            LEFT JOIN projects p ON p.cwd = e.cwd
+            WHERE e.cwd IS NOT NULL AND e.ts >= ? ORDER BY e.ts
             """, [since.timeIntervalSince1970]) { row in
                 ActivityEvent(ts: Date(timeIntervalSince1970: row.double(0)), event: row.string(1) ?? "",
-                              sessionId: row.string(2) ?? "", cwd: row.string(3) ?? "", branch: row.string(4))
+                              sessionId: row.string(2) ?? "", cwd: row.string(3) ?? "", branch: row.string(4),
+                              project: row.string(5))
             }
         }
     }

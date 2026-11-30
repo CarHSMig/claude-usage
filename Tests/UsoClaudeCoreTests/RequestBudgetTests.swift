@@ -14,7 +14,14 @@ private func budget(_ count: Int, at minute: Double = 0) -> RequestBudget {
 @Test func allowsUpToLimit() {
     #expect(budget(29).allows(.automatic, now: m(1)))
     #expect(!budget(30).allows(.automatic, now: m(1)))
-    #expect(!budget(30).allows(.user, now: m(1)))
+    // Ação pedida pelo usuário sempre tenta (só um 429 real bloqueia).
+    #expect(budget(30).allows(.user, now: m(1)))
+}
+
+@Test func refundRemovesLastStamp() {
+    var b = budget(30)
+    b.refundLast()
+    #expect(b.used(now: m(1)) == 29)
 }
 
 @Test func refreshKeepsReserve() {

@@ -46,8 +46,11 @@ final class FakeClockifyAPI: ClockifyAPI, @unchecked Sendable {
     func running(workspace: String, user: String, priority: RequestPriority) async throws -> CKTimeEntry? {
         try enter("running"); return entriesList.first { $0.timeInterval.end == nil }
     }
+    /// Pausa no create (para intercalar dois fluxos no MainActor).
+    var createDelay: Duration = .zero
     func create(workspace: String, _ draft: CKEntryDraft, priority: RequestPriority) async throws -> CKTimeEntry {
         try enter("create")
+        if createDelay > .zero { try? await Task.sleep(for: createDelay) }
         let entry = lock.withLock { () -> CKTimeEntry in
             counter += 1
             let e = CKTimeEntry(id: "e\(counter)", description: draft.description, projectId: draft.projectId, taskId: draft.taskId,
@@ -133,6 +136,7 @@ private func add(_ db: HoursDB, _ name: String, _ time: Date, session: String = 
     let store = makeStore(db: db, api: api, clock: clock)
     add(db, "UserPromptSubmit", t(17, 0))
     await store.tick()
+    add(db, "PreToolUse", t(18, 30))
     add(db, "PreToolUse", t(19, 20))
     clock.now = t(21, 30)
     await store.tick()
@@ -149,6 +153,7 @@ private func add(_ db: HoursDB, _ name: String, _ time: Date, session: String = 
     let store = makeStore(db: db, api: api, clock: clock)
     add(db, "UserPromptSubmit", t(17, 0))
     await store.tick()
+    add(db, "PreToolUse", t(18, 30))
     add(db, "PreToolUse", t(19, 20))
     clock.now = t(21, 30)
     api.failNext["create"] = .budgetExhausted(freeAt: t(21, 40))
@@ -220,4 +225,141 @@ private func add(_ db: HoursDB, _ name: String, _ time: Date, session: String = 
     api.failNext["running"] = .rateLimited(until: t(11, 5))
     await store.tick()
     #expect(store.message == "Limite do Clockify atingido, volta às 11:05")
+}
+
+
+// MARK: Revisão final
+
+private func entry(_ id: String, _ text: String, _ s: Date, _ e: Date?) -> CKTimeEntry {
+    CKTimeEntry(id: id, description: text, projectId: "p1", taskId: nil, tagIds: ["com"], billable: false,
+                timeInterval: CKInterval(start: s, end: e))
+}
+
+@MainActor @Test func staleCacheReloadsBeforeRecovery() async throws {
+    let db = try makeDB(), api = FakeClockifyAPI(), clock = Clock(t(7, 0))
+    let store = makeStore(db: db, api: api, clock: clock)
+    await store.refreshEntries(force: true)
+    // Enquanto o app estava fechado, o usuário lançou à mão no site.
+    api.put(entry("site", "lançado no site", t(8, 0), t(10, 0)))
+    add(db, "UserPromptSubmit", t(8, 5))
+    add(db, "PreToolUse", t(9, 50))
+    clock.now = t(15, 0)
+    await store.tick()
+    #expect(api.count("entries") == 2)
+    #expect(api.count("create") == 0)
+}
+
+@MainActor @Test func autoStartOffCreatesNothing() async throws {
+    let db = try makeDB(), api = FakeClockifyAPI(), clock = Clock(t(15, 0))
+    let store = makeStore(db: db, api: api, clock: clock)
+    store.updateConfig { $0.autoStart = false }
+    add(db, "UserPromptSubmit", t(8, 5))
+    add(db, "PreToolUse", t(9, 50))
+    add(db, "UserPromptSubmit", t(14, 59))
+    await store.tick()
+    #expect(api.count("create") == 0)
+    #expect(api.count("running") == 0)
+}
+
+@MainActor @Test func reenablingResetsEnabledSince() async throws {
+    let db = try makeDB(), api = FakeClockifyAPI(), clock = Clock(t(15, 0))
+    let store = makeStore(db: db, api: api, clock: clock)
+    store.updateConfig { $0.autoStart = false }
+    clock.now = t(16, 0)
+    store.updateConfig { $0.autoStart = true }
+    #expect(store.state.config.enabledSince == t(16, 0))
+}
+
+@MainActor @Test func networkFailureBacksOff() async throws {
+    let db = try makeDB(), api = FakeClockifyAPI(), clock = Clock(t(10, 1))
+    let store = makeStore(db: db, api: api, clock: clock)
+    add(db, "UserPromptSubmit", t(10, 0))
+    api.failNext["running"] = .network("offline")
+    await store.tick()
+    clock.now = t(10, 1).addingTimeInterval(10)
+    await store.tick()
+    #expect(api.count("running") == 1)
+    clock.now = t(10, 3)
+    await store.tick()
+    #expect(api.count("running") == 2)
+    #expect(api.count("create") == 1)
+}
+
+@MainActor @Test func rejectedPendingWriteIsDropped() async throws {
+    let db = try makeDB(), api = FakeClockifyAPI(), clock = Clock(t(17, 1))
+    let store = makeStore(db: db, api: api, clock: clock)
+    add(db, "UserPromptSubmit", t(17, 0))
+    await store.tick()
+    add(db, "PreToolUse", t(18, 30))
+    add(db, "PreToolUse", t(19, 20))
+    clock.now = t(21, 30)
+    api.failNext["update"] = .http(404)
+    await store.tick()
+    #expect(store.state.pending.isEmpty)
+    #expect(store.message != nil)
+}
+
+@MainActor @Test func connectingEnablesAutoStart() async throws {
+    let db = try makeDB(), api = FakeClockifyAPI(), clock = Clock(t(9, 0))
+    let store = ClockifyStore(db: db, api: api, stateURL: tempDir().appendingPathComponent("c.json"), calendar: cal,
+                              now: { clock.now }, hasKey: { true })
+    _ = await store.testConnection()
+    #expect(store.state.config.enabledSince == t(9, 0))
+}
+
+@MainActor @Test func stopUsesFreshEntry() async throws {
+    let db = try makeDB(), api = FakeClockifyAPI(), clock = Clock(t(10, 1))
+    let store = makeStore(db: db, api: api, clock: clock)
+    add(db, "UserPromptSubmit", t(10, 0))
+    await store.tick()
+    var site = try #require(api.entriesList.first)
+    site.description = "editado no site"
+    api.put(site)
+    clock.now = t(10, 40)
+    await store.stopRunning()
+    #expect(api.entriesList.first?.description == "editado no site")
+    #expect(api.entriesList.first?.timeInterval.end == t(10, 45))
+}
+
+@MainActor @Test func concurrentFlushDoesNotDuplicate() async throws {
+    let db = try makeDB(), api = FakeClockifyAPI(), clock = Clock(t(17, 1))
+    let store = makeStore(db: db, api: api, clock: clock)
+    add(db, "UserPromptSubmit", t(17, 0))
+    await store.tick()
+    add(db, "PreToolUse", t(18, 30))
+    add(db, "PreToolUse", t(19, 20))
+    clock.now = t(21, 30)
+    api.failNext["create"] = .budgetExhausted(freeAt: nil)
+    await store.tick()
+    #expect(store.state.pending.count == 1)
+    clock.now = t(21, 45)
+    api.createDelay = .milliseconds(50)
+    async let a: Void = store.tick()
+    async let b: Void = store.save(entryId: nil, CKEntryDraft(start: t(12, 0), end: t(13, 0), description: "almoço de trabalho",
+                                                             projectId: "p1", taskId: nil, tagIds: [], billable: false))
+    _ = await (a, b)
+    let texts = api.entriesList.map { $0.description ?? "" }
+    #expect(texts.filter { $0 == "5806-ajuste" }.count == 2)
+    #expect(texts.filter { $0 == "almoço de trabalho" }.count == 1)
+    #expect(store.state.pending.isEmpty)
+}
+
+@MainActor @Test func manualEntryRespectsNeighbours() async throws {
+    let db = try makeDB(), api = FakeClockifyAPI(), clock = Clock(t(12, 0))
+    let store = makeStore(db: db, api: api, clock: clock, windows: [])
+    api.put(entry("next", "seguinte", t(9, 50), t(11, 0)))
+    await store.refreshEntries(force: true)
+    await store.save(entryId: nil, CKEntryDraft(start: t(9, 0), end: t(9, 50), description: "manual", projectId: "p1",
+                                                taskId: nil, tagIds: [], billable: false))
+    let manual = api.entriesList.first { $0.description == "manual" }
+    #expect(manual?.timeInterval.end == t(9, 45))
+}
+
+@MainActor @Test func activityFloorAdvancesAfterCleanTick() async throws {
+    let db = try makeDB(), api = FakeClockifyAPI(), clock = Clock(t(15, 0))
+    let store = makeStore(db: db, api: api, clock: clock)
+    add(db, "UserPromptSubmit", t(8, 5))
+    add(db, "PreToolUse", t(9, 50))
+    await store.tick()
+    #expect(store.state.activityFloor == t(13, 0))
 }

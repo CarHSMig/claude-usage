@@ -20,6 +20,12 @@ public final class ClockifyStore: ObservableObject {
     private let budget: BudgetGate?
     private var timer: Timer?
     private var ticking = false
+    private var flushing = false
+    /// Depois de uma falha (sem rede, erro do Clockify), o ciclo automático espera antes de tentar de novo.
+    private var backoffUntil: Date?
+    private var failures = 0
+    /// O aviso atual veio de um erro passageiro (some quando um ciclo dá certo); avisos de descarte ficam.
+    private var messageIsTransient = false
     private static let tickInterval: TimeInterval = 10
     private static let memoLifetime: TimeInterval = 15 * 60
     private static let entriesMaxAge: TimeInterval = 10 * 60
@@ -70,17 +76,19 @@ public final class ClockifyStore: ObservableObject {
 
     public func tick() async {
         guard !ticking, isConfigured, let ws = state.config.workspaceId, let user = state.config.userId else { return }
+        if let backoffUntil, now() < backoffUntil { return }
         ticking = true
         defer { ticking = false }
         await refreshUsage()
         guard await flushPending(ws) else { return }
         guard let enabledSince = state.config.enabledSince else { return }
         var runningState = currentRunningState()
+        var input = engineInput(running: runningState, enabledSince: enabledSince)
         for _ in 0..<3 {
-            var actions = planClockify(engineInput(running: runningState, enabledSince: enabledSince),
-                                       config: engineConfig(enabledSince), calendar: calendar)
+            var actions = planClockify(input, config: engineConfig(enabledSince), calendar: calendar)
             if !state.config.autoStart {
-                actions.removeAll { if case .start = $0 { true } else if case .checkRunning = $0 { true } else { false } }
+                // Desligado: nada novo é criado; só a entrada automática que já roda continua sendo acompanhada.
+                actions = actions.filter { if case .touch = $0 { true } else if case .close = $0 { true } else { false } }
             }
             var replan = false
             for action in actions {
@@ -121,9 +129,15 @@ public final class ClockifyStore: ObservableObject {
                     return
                 }
             }
+            input = engineInput(running: runningState, enabledSince: enabledSince)
             if !replan { break }
         }
-        if state.pending.isEmpty { message = nil }
+        // Ciclo sem erro: a história anterior ao piso já foi processada e não precisa ser relida.
+        let floor = clockifyActivityFloor(input, config: engineConfig(enabledSince))
+        state.activityFloor = max(state.activityFloor ?? floor, floor)
+        failures = 0
+        backoffUntil = nil
+        if state.pending.isEmpty, messageIsTransient { message = nil }
     }
 
     private func currentRunningState() -> RunningState {
@@ -137,13 +151,14 @@ public final class ClockifyStore: ObservableObject {
     }
 
     private func engineInput(running: RunningState, enabledSince: Date) -> EngineInput {
-        let since = max(enabledSince, now().addingTimeInterval(-7 * 86400))
+        let since = max(enabledSince, now().addingTimeInterval(-7 * 86400), state.activityFloor ?? enabledSince)
         let activity = db.activity(since: since).compactMap { event -> (task: TaskKey, event: ActivityEvent)? in
-            guard let repo = db.project(forCwd: event.cwd) else { return nil }
+            guard let repo = event.project else { return nil }
             return (TaskKey(repo: repo, branch: event.branch), event)
         }
         return EngineInput(now: now(), activity: activity, autoEntries: state.autoEntries, cursors: state.cursors,
-                           running: running, knownEntries: state.weekEntries, entriesCoverFrom: state.entriesFrom)
+                           running: running, knownEntries: state.weekEntries, entriesCoverFrom: state.entriesFrom,
+                           entriesFetchedAt: state.entriesFetchedAt)
     }
 
     private func draft(_ plan: EntryPlan) -> CKEntryDraft {
@@ -187,9 +202,8 @@ public final class ClockifyStore: ObservableObject {
     /// Fecha uma entrada com grade e divisão; as gravações passam pela fila (sobrevivem a limite e queda).
     private func enqueueClose(_ ws: String, entry: CKTimeEntry, end: Date) async throws {
         let windows = entry.projectId.flatMap { state.config.windows[$0] } ?? []
-        let nextStart = state.weekEntries.filter { $0.id != entry.id && $0.timeInterval.start > entry.timeInterval.start }
-            .map(\.timeInterval.start).min()
-        let writes = closingWrites(entry: entry, end: end, windows: windows, previousEnd: nil, nextStart: nextStart,
+        let (previousEnd, nextStart) = neighbours(of: entry.timeInterval.start, excluding: entry.id)
+        let writes = closingWrites(entry: entry, end: end, windows: windows, previousEnd: previousEnd, nextStart: nextStart,
                                    calendar: calendar)
         if writes.isEmpty {
             try await api.delete(workspace: ws, id: entry.id, priority: .automatic)
@@ -203,6 +217,10 @@ public final class ClockifyStore: ObservableObject {
     /// Grava a fila na ordem; cada gravação só sai da fila depois de confirmada. Falso se parou num erro.
     @discardableResult
     private func flushPending(_ ws: String) async -> Bool {
+        // Uma fila, um esvaziador: quem chega enquanto outro grava deixa o trabalho para ele.
+        guard !flushing else { return false }
+        flushing = true
+        defer { flushing = false }
         while let write = state.pending.first {
             do {
                 let entry: CKTimeEntry
@@ -211,13 +229,26 @@ public final class ClockifyStore: ObservableObject {
                 case .create: entry = try await api.create(workspace: ws, write.draft, priority: .automatic)
                 }
                 upsert(entry)
-                state.pending.removeFirst()
+                state.pending.removeAll { $0.id == write.id }
+            } catch ClockifyError.http(let status) where (400..<500).contains(status) && status != 429 {
+                // Recusa definitiva (entrada apagada no site, projeto arquivado): descarta para não travar a fila.
+                state.pending.removeAll { $0.id == write.id }
+                message = "O Clockify recusou uma gravação (erro \(status)); ela foi descartada"
+                messageIsTransient = false
             } catch {
                 report(error)
                 return false
             }
         }
         return true
+    }
+
+    /// Fim da entrada anterior e início da seguinte (no cache), para não sobrepor ao arredondar.
+    private func neighbours(of start: Date, excluding id: String?) -> (Date?, Date?) {
+        let others = state.weekEntries.filter { $0.id != id }
+        let previousEnd = others.filter { $0.timeInterval.start < start }.compactMap(\.timeInterval.end).max()
+        let nextStart = others.filter { $0.timeInterval.start > start }.map(\.timeInterval.start).min()
+        return (previousEnd, nextStart)
     }
 
     // MARK: Leituras
@@ -306,6 +337,7 @@ public final class ClockifyStore: ObservableObject {
             state.config.userId = user.id
             state.config.userName = user.name
             if state.config.workspaceId == nil { state.config.workspaceId = user.activeWorkspace }
+            if state.config.autoStart, state.config.enabledSince == nil { state.config.enabledSince = now() }
             state.workspaces = try await api.workspaces(priority: .user)
             message = nil
             await refreshLists(force: true)
@@ -320,9 +352,13 @@ public final class ClockifyStore: ObservableObject {
 
     public func updateConfig(_ change: (inout ClockifyConfig) -> Void) {
         var config = state.config
-        let wasAuto = config.autoStart && config.enabledSince != nil
+        let wasOn = config.autoStart
         change(&config)
-        if config.autoStart, !wasAuto, config.enabledSince == nil { config.enabledSince = now() }
+        // Ligado agora (ou pela primeira vez): a atividade do período desligado não vira entrada.
+        if config.autoStart, !wasOn || config.enabledSince == nil {
+            config.enabledSince = now()
+            state.activityFloor = nil
+        }
         if config.workspaceId != state.config.workspaceId, state.config.workspaceId != nil {
             state.projects = []
             state.tags = []
@@ -361,8 +397,15 @@ public final class ClockifyStore: ObservableObject {
     }
 
     public func stopRunning() async {
-        guard let ws = state.config.workspaceId, let entry = running else { return }
+        guard let ws = state.config.workspaceId, let user = state.config.userId, let cached = running else { return }
         await perform {
+            // Lê a versão atual antes de gravar: o PUT substitui a entrada inteira e apagaria edições feitas no site.
+            let fresh = try await self.api.running(workspace: ws, user: user, priority: .user)
+            guard let entry = fresh, entry.id == cached.id else {
+                self.running = fresh
+                try await self.loadEntries(ws, user, from: self.weekStart(), priority: .user)
+                return
+            }
             let end = self.now()
             if let i = self.state.autoEntries.firstIndex(where: { $0.id == entry.id }) {
                 self.state.autoEntries[i].running = false
@@ -397,7 +440,9 @@ public final class ClockifyStore: ObservableObject {
             } else {
                 // Lançamento: cria já encaixado e dividido.
                 let windows = draft.projectId.flatMap { self.state.config.windows[$0] } ?? []
-                guard let fit = fitEntry(start: draft.start, end: end, previousEnd: nil, nextStart: nil, calendar: self.calendar) else { return }
+                let (previousEnd, nextStart) = self.neighbours(of: draft.start, excluding: nil)
+                guard let fit = fitEntry(start: draft.start, end: end, previousEnd: previousEnd, nextStart: nextStart,
+                                         calendar: self.calendar) else { return }
                 let writes = splitByWindows(start: fit.start, end: fit.end, windows: windows, calendar: self.calendar).map { segment in
                     var d = draft
                     d.start = segment.start
@@ -454,6 +499,14 @@ public final class ClockifyStore: ObservableObject {
     }
 
     private func report(_ error: Error) {
+        let limited: Bool = if case ClockifyError.rateLimited = error { true }
+            else if case ClockifyError.budgetExhausted = error { true } else { false }
+        if !limited {
+            // 1, 2, 4… até 5 min entre tentativas automáticas, para não gastar o limite num erro que se repete.
+            failures += 1
+            backoffUntil = now().addingTimeInterval(min(300, 60 * pow(2, Double(failures - 1))))
+        }
+        messageIsTransient = true
         guard let error = error as? ClockifyError else {
             message = "Erro ao falar com o Clockify"
             return

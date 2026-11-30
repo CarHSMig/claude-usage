@@ -19,6 +19,7 @@ public struct ClockifyConfig: Codable, Sendable, Equatable {
 /// Uma gravação ainda não confirmada pelo Clockify (ex.: o resto de uma divisão quando o limite estourou).
 public struct PendingWrite: Codable, Sendable, Equatable {
     public enum Kind: String, Codable, Sendable { case create, update }
+    public var id = UUID()
     public let kind: Kind
     public let entryId: String?
     public let draft: CKEntryDraft
@@ -57,6 +58,8 @@ public struct ClockifyState: Codable, Sendable, Equatable {
     public var entriesFetchedAt: Date?
     public var runningMemo: RunningMemo?
     public var pending: [PendingWrite] = []
+    /// Atividade anterior a este ponto já foi processada (o ciclo só lê eventos a partir daqui).
+    public var activityFloor: Date?
 
     public init() {}
 }
