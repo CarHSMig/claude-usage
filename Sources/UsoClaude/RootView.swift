@@ -16,6 +16,7 @@ struct RootView: View {
     @ObservedObject var notes: NotesStore
     @ObservedObject var prefs: Preferences
     @ObservedObject var pin: PinState
+    @ObservedObject var clockify: ClockifyStore
     let actions: WindowActions
 
     @State private var lastUpdate: Date?
@@ -53,7 +54,7 @@ struct RootView: View {
         case .overview: OverviewView(store: store, hours: hours, notes: notes, prefs: prefs)
         case .hours: HoursView(hours: hours, prefs: prefs, notes: notes, onActivateHooks: actions.activateHooks)
         case .notes: NotesView(notes: notes, hours: hours)
-        case .settings: SettingsView(prefs: prefs, hours: hours, pin: pin, actions: actions.settings)
+        case .settings: SettingsView(prefs: prefs, hours: hours, pin: pin, clockify: clockify, actions: actions.settings)
         }
     }
 

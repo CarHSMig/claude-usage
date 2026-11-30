@@ -26,6 +26,7 @@ struct SettingsView: View {
     @ObservedObject var prefs: Preferences
     @ObservedObject var hours: HoursStore
     @ObservedObject var pin: PinState
+    @ObservedObject var clockify: ClockifyStore
     let actions: SettingsActions
 
     @State private var drafts: [DraftAccount] = []
@@ -46,6 +47,8 @@ struct SettingsView: View {
                 projectsGroup
                 alertsGroup
                 hoursGroup
+                ClockifySettingsGroup(clockify: clockify, hooksActive: hours.allHooksActive,
+                                      activateHooks: { actions.setHooks(true) })
                 shortcutsGroup
                 windowGroup
             }
@@ -373,24 +376,10 @@ struct SettingsView: View {
     }
 
     private func label(_ title: String, _ detail: String?) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.system(size: 12.5, weight: .medium)).foregroundStyle(palette.text)
-            if let detail {
-                Text(detail).font(.system(size: 11.5)).foregroundStyle(palette.muted).lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        SettingsLabel(title: title, detail: detail)
     }
 
     private func group<Content: View>(_ title: String, footer: String? = nil, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(palette.text2).padding(.horizontal, 2)
-            Panel { VStack(spacing: 0) { content() } }
-            if let footer {
-                Text(footer).font(.system(size: 11.5)).foregroundStyle(palette.muted)
-                    .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 2)
-            }
-        }
+        SettingsGroup(title: title, footer: footer, content: content)
     }
 }

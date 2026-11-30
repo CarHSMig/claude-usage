@@ -13,10 +13,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     private var alertsSubscription: AnyCancellable?
     private static let notifiedKey = "limitAlertsNotified"
     private let store = UsageStore(accounts: Account.all, source: LiveUsageSource())
-    private let hours: HoursStore = {
-        let db = (try? HoursDB(url: DataPaths.database))
-            ?? (try! HoursDB(url: FileManager.default.temporaryDirectory.appendingPathComponent("usoclaude-fallback.sqlite")))
-        return HoursStore(accounts: Account.all, db: db, eventsDir: DataPaths.eventsDir)
+    private static let hoursDB = (try? HoursDB(url: DataPaths.database))
+        ?? (try! HoursDB(url: FileManager.default.temporaryDirectory.appendingPathComponent("usoclaude-fallback.sqlite")))
+    private let hours = HoursStore(accounts: Account.all, db: AppDelegate.hoursDB, eventsDir: DataPaths.eventsDir)
+    private let clockify: ClockifyStore = {
+        let budgetURL = DataPaths.root.appendingPathComponent("clockify-budget.json")
+        let saved = (try? Data(contentsOf: budgetURL)).flatMap { try? JSONDecoder().decode(RequestBudget.self, from: $0) }
+        let gate = BudgetGate(budget: saved ?? RequestBudget()) { budget in
+            if let data = try? JSONEncoder().encode(budget) { try? data.write(to: budgetURL, options: .atomic) }
+        }
+        let client = ClockifyClient(key: { KeychainSecret.read() }, budget: gate)
+        return ClockifyStore(db: AppDelegate.hoursDB, api: client, stateURL: DataPaths.root.appendingPathComponent("clockify.json"),
+                             hasKey: { KeychainSecret.read() != nil }, budget: gate)
     }()
     private let notes = NotesStore(db: (try? NotesDB(url: DataPaths.database))
         ?? (try! NotesDB(url: FileManager.default.temporaryDirectory.appendingPathComponent("usoclaude-fallback.sqlite"))))
@@ -41,7 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                 sendTestAlert: { [weak self] in self?.sendTestAlert() },
                 resetZoom: { [weak self] in self?.panel.resetZoom() },
                 togglePin: { [weak self] in self?.panel.isPinned.toggle() }))
-        panel.setContent(RootView(store: store, hours: hours, notes: notes, prefs: prefs, pin: panel.pin, actions: actions))
+        panel.setContent(RootView(store: store, hours: hours, notes: notes, prefs: prefs, pin: panel.pin, clockify: clockify, actions: actions))
         panel.restoreOrigin()
         panel.orderFrontRegardless()
         dockIcon = DockIcon(store: store)
@@ -96,6 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         store.start()
         hours.start()
         notes.start()
+        clockify.start()
         startLimitAlerts()
         if CommandLine.arguments.contains("--test-notification") { sendTestAlert() }
     }

@@ -8,6 +8,8 @@ public final class ClockifyStore: ObservableObject {
     @Published public private(set) var running: CKTimeEntry?
     @Published public private(set) var message: String?
     @Published public private(set) var busy = false
+    /// Pedidos feitos ao Clockify na última hora (de 30 no plano gratuito).
+    @Published public private(set) var requestsUsed = 0
 
     private let db: HoursDB
     private let api: ClockifyAPI
@@ -15,6 +17,7 @@ public final class ClockifyStore: ObservableObject {
     private let calendar: Calendar
     private let now: () -> Date
     private let hasKey: () -> Bool
+    private let budget: BudgetGate?
     private var timer: Timer?
     private var ticking = false
     private static let tickInterval: TimeInterval = 10
@@ -23,7 +26,8 @@ public final class ClockifyStore: ObservableObject {
     private static let listsMaxAge: TimeInterval = 86400
 
     public init(db: HoursDB, api: ClockifyAPI, stateURL: URL, calendar: Calendar = .current,
-                now: @escaping () -> Date = Date.init, hasKey: @escaping () -> Bool) {
+                now: @escaping () -> Date = Date.init, hasKey: @escaping () -> Bool, budget: BudgetGate? = nil) {
+        self.budget = budget
         self.db = db
         self.api = api
         self.stateURL = stateURL
@@ -38,6 +42,17 @@ public final class ClockifyStore: ObservableObject {
     }
 
     public var isConfigured: Bool { hasKey() && state.config.workspaceId != nil && state.config.userId != nil }
+
+    /// Repositórios conhecidos das Horas de IA, para ligar cada um a um projeto do Clockify.
+    public func knownRepos() -> [String] { db.knownProjects() }
+
+    public var requestLimit: Int { 30 }
+
+    private func refreshUsage() async {
+        guard let budget else { return }
+        let snapshot = await budget.snapshot
+        requestsUsed = snapshot.used(now: now())
+    }
 
     public func isAuto(_ entryId: String) -> AutoEntry? { state.autoEntries.first { $0.id == entryId } }
 
@@ -57,6 +72,7 @@ public final class ClockifyStore: ObservableObject {
         guard !ticking, isConfigured, let ws = state.config.workspaceId, let user = state.config.userId else { return }
         ticking = true
         defer { ticking = false }
+        await refreshUsage()
         guard await flushPending(ws) else { return }
         guard let enabledSince = state.config.enabledSince else { return }
         var runningState = currentRunningState()
@@ -428,6 +444,7 @@ public final class ClockifyStore: ObservableObject {
     private func perform(_ work: @MainActor () async throws -> Void) async {
         busy = true
         defer { busy = false }
+        defer { Task { await self.refreshUsage() } }
         do {
             try await work()
             if state.pending.isEmpty { message = nil }

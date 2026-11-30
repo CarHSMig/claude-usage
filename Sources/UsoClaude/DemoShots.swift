@@ -93,6 +93,8 @@ enum DemoShots {
         prefs.projectTagsRaw = ["usage-tokens": "work", "proteo": "work"]
         prefs.projectBudgets = ["usage-tokens": 6]
         let pin = PinState(isPinned: false)
+        let clockify = ClockifyStore(db: db, api: ClockifyClient(key: { nil }, budget: BudgetGate(budget: RequestBudget(), persist: { _ in })),
+                                     stateURL: tmp.appendingPathComponent("clockify.json"), hasKey: { false })
         let noop = WindowActions(togglePin: {}, activateHooks: {},
                                  settings: SettingsActions(saveAccounts: { _ in }, setHooks: { _ in }, sendTestAlert: {},
                                                            resetZoom: {}, togglePin: {}))
@@ -100,7 +102,7 @@ enum DemoShots {
                               backing: .buffered, defer: false)
         window.isOpaque = false
         window.backgroundColor = .clear
-        let host = NSHostingView(rootView: RootView(store: store, hours: hours, notes: notes, prefs: prefs, pin: pin, actions: noop))
+        let host = NSHostingView(rootView: RootView(store: store, hours: hours, notes: notes, prefs: prefs, pin: pin, clockify: clockify, actions: noop))
         window.contentView = host
         window.orderFrontRegardless()
 
