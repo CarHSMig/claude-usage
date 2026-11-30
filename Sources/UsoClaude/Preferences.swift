@@ -4,13 +4,14 @@ import UsoClaudeCore
 
 /// Páginas da janela.
 enum Page: String, CaseIterable, Identifiable {
-    case overview, hours, notes, settings
+    case overview, hours, notes, clockify, settings
     var id: String { rawValue }
     var title: String {
         switch self {
         case .overview: "Visão geral"
         case .hours: "Horas de IA"
         case .notes: "Notas"
+        case .clockify: "Clockify"
         case .settings: "Ajustes"
         }
     }
@@ -20,6 +21,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .overview: "gauge.with.dots.needle.33percent"
         case .hours: "clock"
         case .notes: "checklist"
+        case .clockify: "timer"
         case .settings: "gearshape"
         }
     }

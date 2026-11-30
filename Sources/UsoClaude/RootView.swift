@@ -54,6 +54,7 @@ struct RootView: View {
         case .overview: OverviewView(store: store, hours: hours, notes: notes, prefs: prefs)
         case .hours: HoursView(hours: hours, prefs: prefs, notes: notes, onActivateHooks: actions.activateHooks)
         case .notes: NotesView(notes: notes, hours: hours)
+        case .clockify: ClockifyView(clockify: clockify, prefs: prefs)
         case .settings: SettingsView(prefs: prefs, hours: hours, pin: pin, clockify: clockify, actions: actions.settings)
         }
     }
@@ -65,6 +66,7 @@ struct RootView: View {
             return "\(n) \(n == 1 ? "conta" : "contas")"
         case .hours: return "por projeto e conta"
         case .notes: return "checklist do dia"
+        case .clockify: return "tracker de horas"
         case .settings: return ""
         }
     }
