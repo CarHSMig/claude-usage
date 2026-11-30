@@ -30,6 +30,23 @@ public struct IngestState: Sendable {
 private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 /// Banco local das horas de IA. Todas as chamadas passam por uma fila serial.
+/// Um evento de hook visto pela integração com o Clockify.
+public struct ActivityEvent: Sendable, Equatable {
+    public let ts: Date
+    public let event: String
+    public let sessionId: String
+    public let cwd: String
+    public let branch: String?
+
+    public init(ts: Date, event: String, sessionId: String, cwd: String, branch: String?) {
+        self.ts = ts
+        self.event = event
+        self.sessionId = sessionId
+        self.cwd = cwd
+        self.branch = branch
+    }
+}
+
 public final class HoursDB: @unchecked Sendable {
     private var handle: OpaquePointer?
     private let queue = DispatchQueue(label: "UsoClaude.HoursDB")
@@ -54,6 +71,8 @@ public final class HoursDB: @unchecked Sendable {
         """)
         // Bancos criados antes desta coluna existir (o erro de coluna duplicada é ignorado).
         exec("ALTER TABLE ingest ADD COLUMN events_file_id INTEGER")
+        exec("ALTER TABLE events ADD COLUMN branch TEXT")
+        exec("CREATE INDEX IF NOT EXISTS events_ts ON events(ts)")
     }
 
     deinit { sqlite3_close(handle) }
@@ -68,9 +87,11 @@ public final class HoursDB: @unchecked Sendable {
         queue.sync {
             exec("BEGIN")
             for e in events {
-                run("INSERT INTO events VALUES(?,?,?,?,?,?,?,?)",
-                    [account, e.sessionId, e.ts.timeIntervalSince1970, e.event, e.cwd, e.transcriptPath,
-                     e.toolName, e.notificationType])
+                run("""
+                    INSERT INTO events(account, session_id, ts, event, cwd, transcript_path, tool_name,
+                        notification_type, branch) VALUES(?,?,?,?,?,?,?,?,?)
+                    """, [account, e.sessionId, e.ts.timeIntervalSince1970, e.event, e.cwd, e.transcriptPath,
+                          e.toolName, e.notificationType, e.branch])
                 if let path = e.transcriptPath {
                     run("""
                     INSERT INTO sessions(session_id, account, transcript_path) VALUES(?,?,?)
@@ -86,12 +107,25 @@ public final class HoursDB: @unchecked Sendable {
     public func events(session: String) -> [HookEvent] {
         queue.sync {
             query("""
-            SELECT ts, event, session_id, cwd, transcript_path, tool_name, notification_type
+            SELECT ts, event, session_id, cwd, transcript_path, tool_name, notification_type, branch
             FROM events WHERE session_id = ? ORDER BY ts
             """, [session]) { row in
                 HookEvent(ts: Date(timeIntervalSince1970: row.double(0)), event: row.string(1) ?? "",
                           sessionId: row.string(2) ?? "", cwd: row.string(3), transcriptPath: row.string(4),
-                          toolName: row.string(5), notificationType: row.string(6))
+                          toolName: row.string(5), notificationType: row.string(6), branch: row.string(7))
+            }
+        }
+    }
+
+    /// Eventos com pasta a partir de `since`, em ordem, para a integração com o Clockify.
+    public func activity(since: Date) -> [ActivityEvent] {
+        queue.sync {
+            query("""
+            SELECT ts, event, session_id, cwd, branch FROM events
+            WHERE cwd IS NOT NULL AND ts >= ? ORDER BY ts
+            """, [since.timeIntervalSince1970]) { row in
+                ActivityEvent(ts: Date(timeIntervalSince1970: row.double(0)), event: row.string(1) ?? "",
+                              sessionId: row.string(2) ?? "", cwd: row.string(3) ?? "", branch: row.string(4))
             }
         }
     }

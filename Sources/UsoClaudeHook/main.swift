@@ -6,7 +6,9 @@ import UsoClaudeCore
 
 let arguments = CommandLine.arguments
 if let flag = arguments.firstIndex(of: "--account"), flag + 1 < arguments.count,
-   let event = sanitizeHookInput(FileHandle.standardInput.readDataToEndOfFile(), now: Date()) {
+   var event = sanitizeHookInput(FileHandle.standardInput.readDataToEndOfFile(), now: Date()) {
+    // Branch lida do arquivo HEAD (sem processo, sem rede), para o Clockify saber em que tarefa se está.
+    event.branch = event.cwd.flatMap(readGitBranch)
     let account = arguments[flag + 1].filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
     if !account.isEmpty {
         try? FileManager.default.createDirectory(at: DataPaths.eventsDir, withIntermediateDirectories: true)

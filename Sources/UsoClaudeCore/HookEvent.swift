@@ -9,9 +9,11 @@ public struct HookEvent: Codable, Sendable, Equatable {
     public let transcriptPath: String?
     public let toolName: String?
     public let notificationType: String?
+    /// Branch do git da pasta no momento do evento (lida pelo hook; nil fora de repositório ou em eventos antigos).
+    public var branch: String?
 
     public init(ts: Date, event: String, sessionId: String, cwd: String?, transcriptPath: String?,
-                toolName: String?, notificationType: String?) {
+                toolName: String?, notificationType: String?, branch: String? = nil) {
         self.ts = ts
         self.event = event
         self.sessionId = sessionId
@@ -19,10 +21,11 @@ public struct HookEvent: Codable, Sendable, Equatable {
         self.transcriptPath = transcriptPath
         self.toolName = toolName
         self.notificationType = notificationType
+        self.branch = branch
     }
 
     enum CodingKeys: String, CodingKey {
-        case ts, event, cwd
+        case ts, event, cwd, branch
         case sessionId = "session_id"
         case transcriptPath = "transcript_path"
         case toolName = "tool_name"
