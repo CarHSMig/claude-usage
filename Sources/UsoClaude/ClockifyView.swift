@@ -55,7 +55,7 @@ struct ClockifyView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Image(systemName: "timer").font(.system(size: 20)).foregroundStyle(palette.muted).accessibilityHidden(true)
                 Text("Conecte sua conta do Clockify").font(.system(size: 14, weight: .semibold))
-                Text("Com a chave da API, o app inicia o timer quando você começa uma tarefa no Claude, para depois de 2 h parado e mantém tudo em blocos de 15 min.")
+                Text("Com a chave da API, o app pergunta qual task marcar quando você começa a trabalhar com o Claude, para o timer depois de 30 min parado e mantém tudo em blocos de 15 min.")
                     .font(.system(size: 12.5)).foregroundStyle(palette.text2).fixedSize(horizontal: false, vertical: true)
                 PlainButton(title: "Abrir Ajustes") { prefs.page = .settings }.padding(.top, 4)
             }
@@ -68,6 +68,9 @@ struct ClockifyView: View {
         VStack(alignment: .leading, spacing: 12) {
             timerBar
             if let message = clockify.message { messageStrip(message) }
+            if let notice = clockify.state.cutNotice { cutStrip(notice) }
+            if !clockify.waiting.isEmpty { waitingList }
+            if !clockify.state.rejected.isEmpty { rejectedList }
             weekSummary
             entriesList
             footer
@@ -87,69 +90,80 @@ struct ClockifyView: View {
         }
     }
 
-    // MARK: Timer
+    // MARK: Timers
 
+    /// Timers em andamento (um por projeto, mais o avulso) e a linha para iniciar outro pela página.
     private var timerBar: some View {
-        let running = clockify.running
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(clockify.state.timers) { timer in runningRow(timer) }
+            newTimerRow
+        }
+    }
+
+    private func runningRow(_ timer: LocalTimer) -> some View {
+        let limit = formatHoursShort(clockify.state.config.idleLimit)
         return Panel(padding: 12) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
-                    TextField("", text: Binding(get: { running?.description ?? draft.description },
-                                                set: { text in
-                                                    if running != nil { runningDescription = text } else { draft.description = text }
-                                                }),
-                              prompt: Text("No que você está trabalhando?"))
+                    TextField("", text: Binding(get: { timer.name }, set: { text in clockify.updateTimer(id: timer.id) { $0.name = text } }),
+                              prompt: Text("Nome da task"))
                         .textFieldStyle(.plain).font(.system(size: 13.5))
-                        .onSubmit { commitRunningDescription() }
-                    if let running {
-                        TimelineView(.periodic(from: .now, by: 1)) { context in
-                            Text(elapsedText(running.timeInterval.start, now: context.date))
-                                .dataFont(15, weight: .semibold, variant: variant)
-                        }
-                        PlainButton(title: "Parar", destructive: false) { Task { await clockify.stopRunning() } }
-                    } else {
-                        PlainButton(title: "Iniciar") {
-                            var d = draft
-                            d.start = Date()
-                            Task { await clockify.startTimer(d) }
-                            draft.description = ""
-                        }
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        Text(elapsedText(timer.start, now: context.date))
+                            .dataFont(15, weight: .semibold, variant: variant)
                     }
+                    PlainButton(title: "Parar", destructive: false) { Task { await clockify.stopTimer(id: timer.id) } }
                 }
                 HStack(spacing: 8) {
-                    projectMenu(selected: running?.projectId ?? draft.projectId) { id in
-                        if let running { updateRunning(running) { $0.projectId = id; $0.taskId = nil } } else { draft.projectId = id; draft.taskId = nil }
+                    ProjectMenu(clockify: clockify, selected: timer.projectId) { id in
+                        clockify.updateTimer(id: timer.id) { $0.projectId = id; $0.taskId = nil }
                     }
-                    if let projectId = running?.projectId ?? draft.projectId {
-                        TaskMenu(clockify: clockify, projectId: projectId, selected: running?.taskId ?? draft.taskId) { id in
-                            if let running { updateRunning(running) { $0.taskId = id } } else { draft.taskId = id }
+                    if let projectId = timer.projectId {
+                        TaskMenu(clockify: clockify, projectId: projectId, selected: timer.taskId) { id in
+                            clockify.updateTimer(id: timer.id) { $0.taskId = id }
                         }
                     }
-                    tagsMenu(selected: running?.tagIds ?? draft.tagIds) { ids in
-                        if let running { updateRunning(running) { $0.tagIds = ids } } else { draft.tagIds = ids }
+                    TagsMenu(clockify: clockify, selected: timer.tagIds) { ids in
+                        clockify.updateTimer(id: timer.id) { $0.tagIds = ids }
                     }
                     Spacer(minLength: 0)
-                    if let running, let auto = clockify.isAuto(running.id) {
-                        Tag(text: "automático", style: .ok)
-                            .help("Iniciado pelo Claude em \(auto.task.repo) · \(auto.task.title). Para sozinho depois de \(formatHoursShort(clockify.state.config.idleLimit)) sem atividade.")
+                    if let repo = timer.repo {
+                        let chats = clockify.liveChatCount(timer)
+                        Text(chats == 1 ? "1 chat" : "\(chats) chats").dataFont(11.5, variant: variant).foregroundStyle(palette.muted).fixedSize()
+                        Tag(text: repo, style: .ok).help("Para sozinho depois de \(limit) sem atividade do Claude em \(repo).")
+                    } else {
+                        Tag(text: "avulso").help("Sem projeto ligado a um repositório. Para sozinho ao completar 4 h.")
                     }
                 }
             }
         }
     }
 
-    @State private var runningDescription: String?
-
-    private func commitRunningDescription() {
-        guard let running = clockify.running, let text = runningDescription else { return }
-        runningDescription = nil
-        updateRunning(running) { $0.description = text }
+    private var newTimerRow: some View {
+        Panel(padding: 12) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    TextField("", text: $draft.description, prompt: Text("No que você está trabalhando?"))
+                        .textFieldStyle(.plain).font(.system(size: 13.5))
+                        .onSubmit(startDraft)
+                    PlainButton(title: "Iniciar", action: startDraft)
+                }
+                HStack(spacing: 8) {
+                    ProjectMenu(clockify: clockify, selected: draft.projectId) { id in draft.projectId = id; draft.taskId = nil }
+                    if let projectId = draft.projectId {
+                        TaskMenu(clockify: clockify, projectId: projectId, selected: draft.taskId) { id in draft.taskId = id }
+                    }
+                    TagsMenu(clockify: clockify, selected: draft.tagIds) { ids in draft.tagIds = ids }
+                    Spacer(minLength: 0)
+                }
+            }
+        }
     }
 
-    private func updateRunning(_ entry: CKTimeEntry, _ change: (inout CKEntryDraft) -> Void) {
-        var d = CKEntryDraft(entry: entry)
-        change(&d)
-        Task { await clockify.save(entryId: entry.id, d) }
+    private func startDraft() {
+        let d = draft
+        Task { await clockify.startTimer(d) }
+        draft.description = ""
     }
 
     private func elapsedText(_ start: Date, now: Date) -> String {
@@ -157,41 +171,67 @@ struct ClockifyView: View {
         return String(format: "%d:%02d:%02d", seconds / 3600, (seconds / 60) % 60, seconds % 60)
     }
 
-    private func projectMenu(selected: String?, onPick: @escaping (String?) -> Void) -> some View {
-        let project = clockify.state.projects.first { $0.id == selected }
-        return Menu {
-            Button("Sem projeto") { onPick(nil) }
-            Divider()
-            ForEach(clockify.state.projects) { p in Button(p.name) { onPick(p.id) } }
-        } label: {
-            HStack(spacing: 5) {
-                Dot(color: Color(clockifyHex: project?.color) ?? palette.muted)
-                Text(project?.name ?? "Projeto").lineLimit(1)
-            }
-            .font(.system(size: 12)).foregroundStyle(project == nil ? palette.muted : palette.text2)
+    /// Aviso de um timer avulso cortado no teto; some quando o usuário confirma que viu.
+    private func cutStrip(_ notice: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "scissors").foregroundStyle(palette.warn).accessibilityHidden(true)
+            Text(notice).font(.system(size: 12)).foregroundStyle(palette.text)
+            Spacer()
+            Button("Entendi") { clockify.dismissCutNotice() }
+                .buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(palette.accent)
         }
-        .menuStyle(.borderlessButton).fixedSize()
-        .accessibilityLabel("Projeto: \(project?.name ?? "nenhum")")
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: palette.radius).fill(palette.warnSoft))
     }
 
-    private func tagsMenu(selected: [String], onPick: @escaping ([String]) -> Void) -> some View {
-        let names = clockify.state.tags.filter { selected.contains($0.id) }.map(\.name)
-        return Menu {
-            ForEach(clockify.state.tags) { tag in
-                let on = selected.contains(tag.id)
-                Button { onPick(on ? selected.filter { $0 != tag.id } : selected + [tag.id]) } label: {
-                    if on { Label(tag.name, systemImage: "checkmark") } else { Text(tag.name) }
+    /// Entradas que o Clockify recusou: ficam aqui até o usuário reenviar ou descartar.
+    private var rejectedList: some View {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm"
+        return Panel {
+            VStack(spacing: 0) {
+                ForEach(Array(clockify.state.rejected.enumerated()), id: \.element.id) { index, write in
+                    if index > 0 { Rectangle().fill(palette.line).frame(height: 1) }
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(write.draft.description.isEmpty ? "Sem descrição" : write.draft.description)
+                                .font(.system(size: 12.5, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                            HStack(spacing: 6) {
+                                Tag(text: "recusada pelo Clockify", style: .crit)
+                                Text("\(f.string(from: write.draft.start))–\(write.draft.end.map(f.string(from:)) ?? "")")
+                                    .dataFont(11, variant: variant).foregroundStyle(palette.muted)
+                            }
+                        }
+                        Spacer(minLength: 6)
+                        PlainButton(title: "Reenviar", primary: false) { Task { await clockify.retryRejected(id: write.id) } }
+                        PlainButton(title: "Descartar", primary: false, destructive: true) { clockify.discardRejected(id: write.id) }
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 7)
                 }
             }
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "tag").font(.system(size: 10.5))
-                Text(names.isEmpty ? "Etiquetas" : names.joined(separator: ", ")).lineLimit(1)
-            }
-            .font(.system(size: 12)).foregroundStyle(names.isEmpty ? palette.muted : palette.text2)
         }
-        .menuStyle(.borderlessButton).fixedSize()
-        .accessibilityLabel("Etiquetas: \(names.isEmpty ? "nenhuma" : names.joined(separator: ", "))")
+    }
+
+    /// Entradas de timers já parados que ainda não subiram (sem rede ou limite de pedidos).
+    private var waitingList: some View {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm"
+        return Panel {
+            VStack(spacing: 0) {
+                ForEach(Array(clockify.waiting.enumerated()), id: \.offset) { index, draft in
+                    if index > 0 { Rectangle().fill(palette.line).frame(height: 1) }
+                    HStack(spacing: 10) {
+                        Text(draft.description.isEmpty ? "Sem descrição" : draft.description)
+                            .font(.system(size: 12.5, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                        Tag(text: "aguardando envio", style: .warn)
+                        Spacer(minLength: 6)
+                        Text("\(f.string(from: draft.start))–\(draft.end.map(f.string(from:)) ?? "")")
+                            .dataFont(11, variant: variant).foregroundStyle(palette.muted)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 7)
+                }
+            }
+        }
     }
 
     private func messageStrip(_ message: String) -> some View {
@@ -313,8 +353,8 @@ struct ClockifyView: View {
                                 Text(project.name).lineLimit(1)
                             }
                             if !tags.isEmpty { Text(tags.joined(separator: ", ")).lineLimit(1) }
-                            if clockify.isAuto(entry.id) != nil {
-                                Image(systemName: "sparkle").font(.system(size: 9)).help("Criada pelo app a partir do Claude")
+                            if entry.timeInterval.end == nil {
+                                Tag(text: "em andamento no site").help("Timer iniciado no site do Clockify; o app só mostra.")
                             }
                         }
                         .font(.system(size: 11.5)).foregroundStyle(palette.muted)

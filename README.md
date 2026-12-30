@@ -170,21 +170,35 @@ agrupada por dia, com o total por projeto.
 **Ajustes › Clockify** e toque em **Salvar e testar**. A chave fica no Keychain do macOS. Na mesma seção você liga cada
 repositório a um projeto do Clockify e define as etiquetas por horário de cada projeto.
 
-**Timer automático** (precisa do registro de horas ativo):
+**Timers por projeto** (precisa do registro de horas ativo):
 
-- Quando você manda um prompt no Claude e **nenhum timer está rodando**, o app inicia um. A descrição é o nome da branch;
-  fora de um repositório git, é o nome da pasta. O projeto é o ligado ao repositório nos Ajustes.
-- Se já houver um timer rodando, inclusive um que você iniciou, o app não faz nada.
-- Depois de **2 h sem atividade do Claude naquela tarefa** (repositório + branch), o timer para. O fim é a hora da
-  última atividade. Esse limite pode ser mudado nos Ajustes.
-- Se você voltar ao mesmo chat depois disso, ou apagar a entrada, o próximo prompt inicia uma entrada nova.
-- Com o app fechado, os eventos continuam gravados. Ao abrir, o app cria as entradas que faltaram, mas só para períodos
-  em que você não tinha nenhuma outra entrada no Clockify.
+- Quando você manda um prompt no Claude num projeto (repositório) **sem timer em andamento**, o app mostra um aviso
+  pequeno no canto superior direito da tela: "iniciar uma task?". Você dá o nome, confere projeto, task e etiquetas e
+  toca em **Iniciar**. **Nada é marcado sem você confirmar.** O aviso não tira o foco de onde você está digitando.
+- O início do timer é a hora do prompt que abriu o aviso, mesmo que você demore a responder. Nome vazio usa a branch.
+- **Um timer por projeto, vários ao mesmo tempo.** Vários chats do mesmo projeto alimentam o mesmo timer; projetos
+  diferentes têm timers separados, cada um com o seu início.
+- O timer é do app: a entrada só aparece no site do Clockify **quando o timer para**, já fechada. O timer fica salvo em
+  disco, então fechar o app não o perde.
+- Depois de **30 min sem atividade do Claude naquele projeto**, o timer para sozinho. O fim é a hora da última
+  atividade. Esse limite pode ser mudado nos Ajustes. Também dá para parar à mão na página.
+- No próximo prompt depois da parada, o aviso volta oferecendo **Retomar** a task anterior (uma entrada nova, com os
+  mesmos dados; o intervalo parado não é marcado) ou começar uma **Nova task**.
+- A descrição que sobe leva quantos chats operaram no período: `Ajuste do relatório · 3 chats`. Só conta o chat que
+  recebeu pelo menos um prompt naquele projeto; chat aberto sem prompt não conta.
+- **Agora não** fecha o aviso até a próxima pausa de trabalho naquele projeto. **Não perguntar neste projeto** (no menu
+  "…" do aviso) cala o projeto de vez; dá para voltar atrás nos Ajustes.
+- Aviso sem resposta some quando o projeto fica parado pelo limite, e esse tempo não é marcado. O tempo trabalhado com
+  o app fechado também não é marcado, a não ser que já houvesse um timer em andamento.
+- **Iniciar** pela página cria o mesmo tipo de timer. Se o projeto escolhido não está ligado a um repositório, é um
+  timer avulso: só um por vez, e para sozinho ao completar 4 h.
 
 **Regras das entradas**, para as que o app cria e para as que você salva ou lança pela página:
 
 - **Blocos de 15 min:** o início arredonda para baixo e o fim para cima (9:07–10:52 vira 9:00–11:00), com mínimo de
-  15 min. Uma entrada nunca sobrepõe a vizinha; quando duas encostam, a mais nova cede.
+  15 min. Uma entrada lançada à mão nunca sobrepõe a vizinha; quando duas encostam, a mais nova cede. Timers de
+  projetos diferentes podem se sobrepor (é para isso que são separados); dentro do mesmo projeto, um timer nunca
+  começa antes do fim do anterior.
 - **Etiquetas por horário:** cada projeto pode ter faixas, como 08:00–18:00 "Comercial" e 18:00–22:00 "Hora extra", com
   os dias da semana. Uma entrada que atravessa faixas é dividida, uma entrada por faixa. Etiquetas que você pôs à mão
   ficam.
@@ -193,19 +207,19 @@ repositório a um projeto do Clockify e define as etiquetas por horário de cada
 **Limite do plano gratuito:** a API do Clockify aceita **30 pedidos por hora** no plano FREE. Por isso o app nunca fica
 consultando o Clockify:
 
-- A parada automática é decidida pelos eventos locais.
-- O app só pergunta se há timer rodando antes de iniciar um. Se encontrar um seu, espera 15 min para perguntar de novo.
+- O aviso e a parada automática são decididos pelos eventos locais, sem nenhum pedido.
+- Cada timer custa um pedido ao parar (mais um por faixa de etiqueta que ele atravessar).
 - A lista é relida ao abrir a página, se tiver mais de 10 min, ou no botão de atualizar. Uma mudança feita no site pode
   levar esse tempo para aparecer no app.
 - A página e os Ajustes mostram quantos pedidos foram usados na última hora.
-- Se o limite estourar, o app avisa até que horas, e o que ficou pendente (por exemplo, a segunda parte de uma divisão) é
-  gravado quando ele liberar.
+- Se o limite estourar ou faltar rede, o app avisa, a entrada do timer parado aparece na página como "aguardando
+  envio" e é gravada quando der.
 
 ## Privacidade e segurança
 
-- **Credenciais:** o app lê o login do Claude Code no **Keychain** do macOS (pelo comando `security find-generic-password`, o mesmo acesso que o Claude Code tem) e usa o token só para consultar o uso. Ele **não copia nem guarda** o token, e nunca renova login.
-- **Rede:** além do Clockify (só se você conectar a conta, com a sua chave da API, em `api.clockify.me`), as únicas chamadas são `GET https://api.anthropic.com/api/oauth/usage` (a cada ciclo) e `GET https://api.anthropic.com/api/oauth/profile` (só quando o login da conta muda, para mostrar e-mail e plano), ambas com o token da conta. Nada é enviado a outros servidores, e o e-mail só é exibido na janela, nunca gravado.
-- **Dados locais:** a lista de contas, as horas e as notas ficam em `~/Library/Application Support/UsoClaude/` (`accounts.json`, `usage.sqlite`, `clockify.json`, `clockify-budget.json` e a pasta `events/`). O hook grava também o nome da branch de cada evento. O texto das suas mensagens não é gravado.
+- **Credenciais:** o app lê o login do Claude Code no **Keychain** do macOS (pelo comando `security find-generic-password`, o mesmo acesso que o Claude Code tem) e usa o token só para consultar o uso. Ele **não copia nem guarda** o token, e nunca renova login. No caso do **Antigravity**, o app não lê, copia, decifra nem renova credenciais do Google/Antigravity — ele só executa o binário oficial `agy` com `agy usage --json` em modo só-leitura (sem gastar cota), e a própria CLI cuida da autenticação.
+- **Rede:** além do Clockify (só se você conectar a conta, com a sua chave da API, em `api.clockify.me`) e das consultas feitas pela própria CLI `agy` quando **Mostrar Antigravity** está ativo, as únicas chamadas são `GET https://api.anthropic.com/api/oauth/usage` (a cada ciclo) e `GET https://api.anthropic.com/api/oauth/profile` (só quando o login da conta muda, para mostrar e-mail e plano), ambas com o token da conta. Nada é enviado a outros servidores, e o e-mail só é exibido na janela, nunca gravado.
+- **Dados locais:** a lista de contas, as horas, as notas e a última leitura boa do Antigravity ficam em `~/Library/Application Support/UsoClaude/` (`accounts.json`, `usage.sqlite`, `clockify.json`, `clockify-budget.json`, `antigravity.json` — só nomes de grupos/modelos, porcentagens e datas — e a pasta `events/`). O hook grava também o nome da branch de cada evento. O texto das suas mensagens não é gravado. O nome que você digita para uma task do Clockify fica em `clockify.json` e vai para o Clockify quando o timer para.
 - **Settings do Claude Code:** só são alterados se você pedir (**Ativar registro de horas**), com backup e confirmação antes. Dá para desfazer em **Desativar registro de horas**.
 - O endpoint de uso não é documentado oficialmente e pode mudar sem aviso; se parar de funcionar, a janela mostra "sem conexão" (ou "limite de consultas", se o servidor estiver recusando).
 

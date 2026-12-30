@@ -31,6 +31,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         ?? (try! NotesDB(url: FileManager.default.temporaryDirectory.appendingPathComponent("usoclaude-fallback.sqlite"))))
     private let prefs = Preferences()
     private var panel: FloatingPanel!
+    /// Avisos "iniciar uma task?" do Clockify, no canto da tela.
+    private var timerPrompts: TimerPromptController?
     private var dockIcon: DockIcon!
     private var statusItem: NSStatusItem!
     private var accountsWatch: Timer?
@@ -40,13 +42,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     func applicationDidFinishLaunching(_ notification: Notification) {
         prefs.applyAppearance()
         store.refreshInterval = prefs.refreshInterval
-        panel = FloatingPanel()
-        let actions = WindowActions(
         antigravity.refreshInterval = prefs.refreshInterval
         store.onFullRefresh = { [weak self] now in
             guard let self, self.prefs.showAntigravity else { return }
             Task { await self.antigravity.refresh(now: now) }
         }
+        panel = FloatingPanel()
+        let actions = WindowActions(
             togglePin: { [weak self] in self?.panel.isPinned.toggle() },
             activateHooks: { [weak self] in self?.confirmHooks(active: true) },
             settings: SettingsActions(
@@ -117,6 +119,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         hours.start()
         notes.start()
         clockify.start()
+        let prompts = TimerPromptController(clockify: clockify, prefs: prefs)
+        prompts.start()
+        timerPrompts = prompts
         startLimitAlerts()
         if CommandLine.arguments.contains("--test-notification") { sendTestAlert() }
     }

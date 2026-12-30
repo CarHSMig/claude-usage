@@ -201,7 +201,6 @@ struct SettingsView: View {
         return URL(fileURLWithPath: full).standardizedFileURL.path
     }
 
-    // MARK: Projetos
     // MARK: Antigravity
 
     private var antigravityGroup: some View {
@@ -213,6 +212,7 @@ struct SettingsView: View {
         }
     }
 
+    // MARK: Projetos
 
     private var projectsGroup: some View {
         group("Projetos", footer: hours.listProjects.isEmpty ? "Os projetos aparecem aqui quando houver horas no período aberto em Horas."

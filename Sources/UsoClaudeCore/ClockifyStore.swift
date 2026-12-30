@@ -1,6 +1,6 @@
 import Foundation
 
-/// Integração com o Clockify: lê a atividade do Claude no SQLite, decide (via `planClockify`) e grava pela API,
+/// Integração com o Clockify: lê a atividade do Claude no SQLite, decide (via `planTimers`) e grava pela API,
 /// dentro do limite de pedidos. Guarda o estado em `clockify.json`.
 @MainActor
 public final class ClockifyStore: ObservableObject {
@@ -27,7 +27,8 @@ public final class ClockifyStore: ObservableObject {
     /// O aviso atual veio de um erro passageiro (some quando um ciclo dá certo); avisos de descarte ficam.
     private var messageIsTransient = false
     private static let tickInterval: TimeInterval = 10
-    private static let memoLifetime: TimeInterval = 15 * 60
+    /// Teto de um timer avulso (sem repositório para vigiar a atividade).
+    private static let looseLimit: TimeInterval = 4 * 3600
     private static let entriesMaxAge: TimeInterval = 10 * 60
     private static let listsMaxAge: TimeInterval = 86400
 
@@ -60,7 +61,8 @@ public final class ClockifyStore: ObservableObject {
         requestsUsed = snapshot.used(now: now())
     }
 
-    public func isAuto(_ entryId: String) -> AutoEntry? { state.autoEntries.first { $0.id == entryId } }
+    /// Chats com prompt por timer em andamento (atualizado a cada ciclo).
+    @Published public private(set) var chatCounts: [UUID: Int] = [:]
 
     public func start() {
         timer?.invalidate()
@@ -72,131 +74,102 @@ public final class ClockifyStore: ObservableObject {
         Task { await tick() }
     }
 
-    // MARK: Ciclo automático
+    // MARK: Ciclo dos timers
 
     public func tick() async {
         guard !ticking, isConfigured, let ws = state.config.workspaceId, let user = state.config.userId else { return }
-        if let backoffUntil, now() < backoffUntil { return }
         ticking = true
         defer { ticking = false }
+        // A regra é local: avisos e paradas não esperam a rede (nem o intervalo depois de uma falha).
+        planLocal()
+        if let backoffUntil, now() < backoffUntil { return }
         await refreshUsage()
+        do { try await closeLegacyAuto(ws, user) } catch { report(error); return }
         guard await flushPending(ws) else { return }
-        guard let enabledSince = state.config.enabledSince else { return }
-        var runningState = currentRunningState()
-        var input = engineInput(running: runningState, enabledSince: enabledSince)
-        for _ in 0..<3 {
-            var actions = planClockify(input, config: engineConfig(enabledSince), calendar: calendar)
-            if !state.config.autoStart {
-                // Desligado: nada novo é criado; só a entrada automática que já roda continua sendo acompanhada.
-                actions = actions.filter { if case .touch = $0 { true } else if case .close = $0 { true } else { false } }
-            }
-            var replan = false
-            for action in actions {
-                do {
-                    switch action {
-                    case .checkRunning:
-                        runningState = try await checkRunning(ws, user)
-                        replan = true
-                    case .loadEntries(let from):
-                        try await loadEntries(ws, user, from: from, priority: .automatic)
-                        replan = true
-                    case .start(let plan):
-                        guard runningState == .none else { break }
-                        let entry = try await api.create(workspace: ws, draft(plan), priority: .automatic)
-                        upsert(entry)
-                        running = entry
-                        state.autoEntries.append(AutoEntry(id: entry.id, task: plan.task, start: plan.start,
-                                                           lastActivity: plan.lastActivity, sessionIds: plan.sessionIds, running: true))
-                        runningState = .own(entry.id)
-                    case .createClosed(let plan):
-                        let entry = try await api.create(workspace: ws, draft(plan), priority: .automatic)
-                        upsert(entry)
-                        state.cursors[plan.task] = plan.lastActivity
-                    case .touch(let id, let last, let sessions):
-                        if let i = state.autoEntries.firstIndex(where: { $0.id == id }) {
-                            state.autoEntries[i].lastActivity = last
-                            state.autoEntries[i].sessionIds = sessions
-                        }
-                    case .close(let id, let end):
-                        try await closeAuto(ws, user, id: id, end: end)
-                        runningState = currentRunningState()
-                        replan = true
-                    case .advanceCursor(let task, let to):
-                        state.cursors[task] = to
-                    }
-                } catch {
-                    report(error)
-                    return
-                }
-            }
-            input = engineInput(running: runningState, enabledSince: enabledSince)
-            if !replan { break }
-        }
-        // Ciclo sem erro: a história anterior ao piso já foi processada e não precisa ser relida.
-        let floor = clockifyActivityFloor(input, config: engineConfig(enabledSince))
-        state.activityFloor = max(state.activityFloor ?? floor, floor)
         failures = 0
         backoffUntil = nil
         if state.pending.isEmpty, messageIsTransient { message = nil }
     }
 
-    private func currentRunningState() -> RunningState {
-        if let auto = state.autoEntries.first(where: \.running) { return .own(auto.id) }
-        return .unknown
+    /// Eventos recentes: o bastante para ver o bloco de trabalho atual e contar os chats dos timers.
+    private func recentActivity() -> [ActivityEvent] {
+        let floor = now().addingTimeInterval(-86400)
+        return db.activity(since: min(floor, state.timers.map(\.start).min() ?? floor))
     }
 
-    private func engineConfig(_ enabledSince: Date) -> EngineConfig {
-        EngineConfig(enabledSince: enabledSince, idleLimit: state.config.idleLimit,
-                     projectForRepo: state.config.projectForRepo, windows: state.config.windows)
-    }
-
-    private func engineInput(running: RunningState, enabledSince: Date) -> EngineInput {
-        let since = max(enabledSince, now().addingTimeInterval(-7 * 86400), state.activityFloor ?? enabledSince)
-        let activity = db.activity(since: since).compactMap { event -> (task: TaskKey, event: ActivityEvent)? in
-            guard let repo = event.project else { return nil }
-            return (TaskKey(repo: repo, branch: event.branch), event)
-        }
-        return EngineInput(now: now(), activity: activity, autoEntries: state.autoEntries, cursors: state.cursors,
-                           running: running, knownEntries: state.weekEntries, entriesCoverFrom: state.entriesFrom,
-                           entriesFetchedAt: state.entriesFetchedAt)
-    }
-
-    private func draft(_ plan: EntryPlan) -> CKEntryDraft {
-        CKEntryDraft(start: plan.start, end: plan.end, description: plan.description, projectId: plan.projectId,
-                     taskId: nil, tagIds: plan.tagIds, billable: false)
-    }
-
-    /// "Há algum timer rodando?" — se da última vez havia um do usuário, não pergunta de novo por 15 min.
-    private func checkRunning(_ ws: String, _ user: String) async throws -> RunningState {
-        let t = now()
-        if let memo = state.runningMemo, memo.other, t.timeIntervalSince(memo.at) < Self.memoLifetime { return .other }
-        let wasOther = state.runningMemo?.other == true
-        let entry = try await api.running(workspace: ws, user: user, priority: .automatic)
-        running = entry
-        let result: RunningState = entry.map { e in isAuto(e.id) != nil ? .own(e.id) : .other } ?? .none
-        state.runningMemo = RunningMemo(other: result == .other, at: t)
-        // O timer do usuário acabou de parar: relê as entradas para o novo início não sobrepor o dele.
-        if wasOther, result == .none { try await loadEntries(ws, user, from: weekStart(), priority: .automatic) }
-        return result
-    }
-
-    private func closeAuto(_ ws: String, _ user: String, id: String, end: Date) async throws {
-        guard let index = state.autoEntries.firstIndex(where: { $0.id == id }) else { return }
-        let current = try await api.running(workspace: ws, user: user, priority: .automatic)
-        guard let entry = current, entry.id == id else {
-            // Parada ou apagada no site: a releitura das entradas decide o que fazer.
-            running = current
-            try await loadEntries(ws, user, from: weekStart(), priority: .automatic)
-            if state.autoEntries.first(where: { $0.id == id })?.running == true {
-                state.autoEntries[index].running = false
-                state.cursors[state.autoEntries[index].task] = end
+    private func planLocal() {
+        var activity = recentActivity()
+        for _ in 0..<3 {
+            let input = TimerInput(now: now(), activity: activity, timers: state.timers, prompts: state.prompts,
+                                   lastEnds: state.lastTimers.mapValues(\.stoppedAt), snoozed: state.snoozed,
+                                   muted: Set(state.config.mutedRepos), askOnPrompt: state.config.askOnPrompt,
+                                   idleLimit: state.config.idleLimit, looseLimit: Self.looseLimit)
+            let actions = planTimers(input, calendar: calendar)
+            var stopped = false
+            for action in actions {
+                switch action {
+                case .touch(let id, let last):
+                    if let i = state.timers.firstIndex(where: { $0.id == id }) { state.timers[i].lastActivity = last }
+                case .stop(let id, let end, let cut):
+                    guard let timer = state.timers.first(where: { $0.id == id }) else { break }
+                    // Parada por inatividade: o instante real é a última atividade; no teto do avulso, o próprio fim.
+                    finish(timer, end: end, stoppedAt: cut ? end : timer.lastActivity, activity: activity)
+                    if cut { state.cutNotice = "O timer avulso \"\(timer.name)\" foi parado ao completar 4 h" }
+                    stopped = true
+                case .openPrompt(let prompt):
+                    state.prompts.removeAll { $0.repo == prompt.repo }
+                    state.prompts.append(prompt)
+                case .closePrompt(let repo):
+                    state.prompts.removeAll { $0.repo == repo }
+                case .unsnooze(let repo):
+                    state.snoozed[repo] = nil
+                }
             }
-            return
+            // Um timer parado pode liberar o aviso do trabalho que veio depois dele: planeja de novo.
+            if !stopped { break }
+            activity = recentActivity()
         }
-        state.autoEntries[index].running = false
-        state.cursors[state.autoEntries[index].task] = end
-        running = nil
-        try await enqueueClose(ws, entry: entry, end: end)
+        refreshChatCounts(activity)
+    }
+
+    private func refreshChatCounts(_ activity: [ActivityEvent]) {
+        var counts: [UUID: Int] = [:]
+        for timer in state.timers {
+            guard let repo = timer.repo else { continue }
+            counts[timer.id] = chatCount(activity, repo: repo, from: timer.start, to: .distantFuture)
+        }
+        if counts != chatCounts { chatCounts = counts }
+    }
+
+    /// Tira o timer da lista e põe na fila as entradas fechadas dele (uma por trecho de faixa).
+    private func finish(_ timer: LocalTimer, end: Date, stoppedAt: Date, activity: [ActivityEvent]) {
+        state.timers.removeAll { $0.id == timer.id }
+        let windows = timer.projectId.flatMap { state.config.windows[$0] } ?? []
+        let writes = timerWrites(timer: timer, end: end, windows: windows, activity: activity, calendar: calendar)
+        if let repo = timer.repo {
+            state.lastTimers[repo] = StoppedTimer(name: timer.name, projectId: timer.projectId, taskId: timer.taskId,
+                                                  tagIds: timer.tagIds, billable: timer.billable,
+                                                  end: writes.last?.draft.end ?? ceilQuarter(end, calendar: calendar),
+                                                  stoppedAt: stoppedAt)
+        }
+        state.pending.append(contentsOf: writes)
+    }
+
+    /// Versão anterior: uma entrada automática ainda rodando no Clockify é fechada uma última vez na última atividade.
+    private func closeLegacyAuto(_ ws: String, _ user: String) async throws {
+        guard !state.autoEntries.isEmpty else { return }
+        let legacy = state.autoEntries.filter(\.running)
+        if !legacy.isEmpty {
+            let current = try await api.running(workspace: ws, user: user, priority: .automatic)
+            running = current
+            if let entry = current, let auto = legacy.first(where: { $0.id == entry.id }) {
+                running = nil
+                state.autoEntries = []
+                try await enqueueClose(ws, entry: entry, end: ceilQuarter(auto.lastActivity, calendar: calendar))
+                return
+            }
+        }
+        state.autoEntries = []
     }
 
     /// Fecha uma entrada com grade e divisão; as gravações passam pela fila (sobrevivem a limite e queda).
@@ -231,9 +204,15 @@ public final class ClockifyStore: ObservableObject {
                 upsert(entry)
                 state.pending.removeAll { $0.id == write.id }
             } catch ClockifyError.http(let status) where (400..<500).contains(status) && status != 429 {
-                // Recusa definitiva (entrada apagada no site, projeto arquivado): descarta para não travar a fila.
+                // Recusa definitiva (entrada apagada no site, projeto arquivado): sai da fila para não travá-la.
                 state.pending.removeAll { $0.id == write.id }
-                message = "O Clockify recusou uma gravação (erro \(status)); ela foi descartada"
+                if write.kind == .create {
+                    // É o único registro de um timer confirmado: fica guardada para reenviar ou descartar.
+                    state.rejected.append(write)
+                    message = "O Clockify recusou uma gravação (erro \(status)). Ela ficou guardada na página para reenviar ou descartar."
+                } else {
+                    message = "O Clockify recusou uma gravação (erro \(status)); ela foi descartada"
+                }
                 messageIsTransient = false
             } catch {
                 report(error)
@@ -265,27 +244,6 @@ public final class ClockifyStore: ObservableObject {
         state.entriesFrom = start
         state.entriesFetchedAt = now()
         running = list.first { $0.timeInterval.end == nil }
-        try await reconcileAutoEntries(ws, list: list, coveredFrom: start)
-    }
-
-    /// Entradas automáticas paradas no site são arredondadas e divididas; as apagadas liberam a tarefa.
-    private func reconcileAutoEntries(_ ws: String, list: [CKTimeEntry], coveredFrom: Date) async throws {
-        for auto in state.autoEntries where auto.running {
-            if let entry = list.first(where: { $0.id == auto.id }) {
-                guard let end = entry.timeInterval.end else { continue }
-                if let i = state.autoEntries.firstIndex(where: { $0.id == auto.id }) { state.autoEntries[i].running = false }
-                state.cursors[auto.task] = end
-                let writes = closingWrites(entry: entry, end: end,
-                                           windows: entry.projectId.flatMap { state.config.windows[$0] } ?? [],
-                                           previousEnd: nil, nextStart: nil, calendar: calendar)
-                if writes.count == 1, writes[0].draft == CKEntryDraft(entry: entry) { continue }
-                state.pending.append(contentsOf: writes)
-            } else if auto.start >= coveredFrom {
-                state.autoEntries.removeAll { $0.id == auto.id }
-                state.cursors[auto.task] = now()
-            }
-        }
-        _ = await flushPending(ws)
     }
 
     public func refreshEntries(force: Bool) async {
@@ -337,7 +295,6 @@ public final class ClockifyStore: ObservableObject {
             state.config.userId = user.id
             state.config.userName = user.name
             if state.config.workspaceId == nil { state.config.workspaceId = user.activeWorkspace }
-            if state.config.autoStart, state.config.enabledSince == nil { state.config.enabledSince = now() }
             state.workspaces = try await api.workspaces(priority: .user)
             message = nil
             await refreshLists(force: true)
@@ -352,13 +309,7 @@ public final class ClockifyStore: ObservableObject {
 
     public func updateConfig(_ change: (inout ClockifyConfig) -> Void) {
         var config = state.config
-        let wasOn = config.autoStart
         change(&config)
-        // Ligado agora (ou pela primeira vez): a atividade do período desligado não vira entrada.
-        if config.autoStart, !wasOn || config.enabledSince == nil {
-            config.enabledSince = now()
-            state.activityFloor = nil
-        }
         if config.workspaceId != state.config.workspaceId, state.config.workspaceId != nil {
             state.projects = []
             state.tags = []
@@ -379,42 +330,127 @@ public final class ClockifyStore: ObservableObject {
 
     // MARK: Ações do usuário
 
-    public func startTimer(_ draft: CKEntryDraft) async {
-        guard let ws = state.config.workspaceId else { return }
-        if running != nil { await stopRunning() }
-        await perform {
-            var d = draft
-            let previousEnd = self.state.weekEntries.compactMap(\.timeInterval.end).filter { $0 > d.start.addingTimeInterval(-86400) }.max()
-            d.start = fitEntry(start: d.start, end: d.start, previousEnd: previousEnd, nextStart: nil, calendar: self.calendar)?.start ?? d.start
-            d.end = nil
-            let windows = d.projectId.flatMap { self.state.config.windows[$0] } ?? []
-            d.tagIds = segmentTags(d.tagIds, segmentTag: windowTag(at: d.start, windows: windows, calendar: self.calendar), windows: windows)
-            let entry = try await self.api.create(workspace: ws, d, priority: .user)
-            self.upsert(entry)
-            self.running = entry
-            self.state.runningMemo = nil
-        }
+    /// Rascunho do aviso de um repositório: projeto do vínculo e etiqueta da faixa do início.
+    public func promptDefaults(repo: String) -> CKEntryDraft {
+        let start = promptStart(repo)
+        let project = state.config.projectForRepo[repo]
+        let tag = project.flatMap { windowTag(at: start, windows: state.config.windows[$0] ?? [], calendar: calendar) }
+        return CKEntryDraft(start: start, end: nil, description: "", projectId: project, taskId: nil,
+                            tagIds: tag.map { [$0] } ?? [], billable: false)
     }
 
-    public func stopRunning() async {
-        guard let ws = state.config.workspaceId, let user = state.config.userId, let cached = running else { return }
-        await perform {
-            // Lê a versão atual antes de gravar: o PUT substitui a entrada inteira e apagaria edições feitas no site.
-            let fresh = try await self.api.running(workspace: ws, user: user, priority: .user)
-            guard let entry = fresh, entry.id == cached.id else {
-                self.running = fresh
-                try await self.loadEntries(ws, user, from: self.weekStart(), priority: .user)
-                return
-            }
-            let end = self.now()
-            if let i = self.state.autoEntries.firstIndex(where: { $0.id == entry.id }) {
-                self.state.autoEntries[i].running = false
-                self.state.cursors[self.state.autoEntries[i].task] = ceilQuarter(end, calendar: self.calendar)
-            }
-            self.running = nil
-            self.state.runningMemo = nil
-            try await self.enqueueClose(ws, entry: entry, end: end)
+    private func promptStart(_ repo: String) -> Date {
+        let at = state.prompts.first { $0.repo == repo }?.promptAt ?? now()
+        return timerStart(promptAt: at, previousEnd: state.lastTimers[repo]?.end, calendar: calendar)
+    }
+
+    /// "Iniciar" no aviso: cria o timer do repositório com início na hora do prompt. Não fala com a rede.
+    public func confirmPrompt(repo: String, draft: CKEntryDraft) {
+        guard let prompt = state.prompts.first(where: { $0.repo == repo }),
+              !state.timers.contains(where: { $0.repo == repo }) else { return }
+        let typed = draft.description.trimmingCharacters(in: .whitespacesAndNewlines)
+        addTimer(repo: repo, name: typed.isEmpty ? (prompt.branch ?? repo) : typed, projectId: draft.projectId,
+                 taskId: draft.taskId, tagIds: draft.tagIds, billable: draft.billable, start: promptStart(repo),
+                 lastActivity: prompt.promptAt)
+    }
+
+    /// "Retomar" no aviso: timer novo com os dados do último timer parado do repositório.
+    public func resumePrompt(repo: String) {
+        guard let prompt = state.prompts.first(where: { $0.repo == repo }), let last = state.lastTimers[repo],
+              !state.timers.contains(where: { $0.repo == repo }) else { return }
+        addTimer(repo: repo, name: last.name, projectId: last.projectId, taskId: last.taskId, tagIds: last.tagIds,
+                 billable: last.billable, start: promptStart(repo), lastActivity: prompt.promptAt)
+    }
+
+    private func addTimer(repo: String?, name: String, projectId: String?, taskId: String?, tagIds: [String], billable: Bool,
+                          start: Date, lastActivity: Date) {
+        let windows = projectId.flatMap { state.config.windows[$0] } ?? []
+        let tags = segmentTags(tagIds, segmentTag: windowTag(at: start, windows: windows, calendar: calendar), windows: windows)
+        state.timers.append(LocalTimer(repo: repo, name: name, projectId: projectId, taskId: taskId, tagIds: tags,
+                                       billable: billable, start: start, lastActivity: lastActivity))
+        if let repo {
+            state.prompts.removeAll { $0.repo == repo }
+            state.snoozed[repo] = nil
         }
+        refreshChatCounts(recentActivity())
+    }
+
+    /// "Agora não": fecha o aviso e não pergunta de novo neste bloco de trabalho.
+    public func dismissPrompt(repo: String) {
+        state.prompts.removeAll { $0.repo == repo }
+        state.snoozed[repo] = now()
+    }
+
+    /// "Não perguntar neste projeto": o aviso deixa de aparecer para o repositório (reversível nos Ajustes).
+    public func muteRepo(_ repo: String) {
+        state.prompts.removeAll { $0.repo == repo }
+        state.snoozed[repo] = nil
+        if !state.config.mutedRepos.contains(repo) { state.config.mutedRepos.append(repo) }
+    }
+
+    public func unmuteRepo(_ repo: String) {
+        state.config.mutedRepos.removeAll { $0 == repo }
+    }
+
+    /// "Iniciar" pela página. Projeto ligado a exatamente um repositório: o timer é daquele repositório (segue a
+    /// atividade dele). Senão é um timer avulso: só um por vez, parado ao completar 4 h.
+    public func startTimer(_ draft: CKEntryDraft) async {
+        let repos = draft.projectId.map { id in state.config.projectForRepo.filter { $0.value == id }.keys.sorted() } ?? []
+        let repo = repos.count == 1 ? repos[0] : nil
+        if state.timers.contains(where: { $0.repo == repo }) {
+            message = repo.map { "Já existe um timer em andamento em \($0)" } ?? "Já existe um timer avulso em andamento"
+            messageIsTransient = true
+            return
+        }
+        let start = repo.map { timerStart(promptAt: now(), previousEnd: state.lastTimers[$0]?.end, calendar: calendar) }
+            ?? floorQuarter(now(), calendar: calendar)
+        addTimer(repo: repo, name: draft.description.trimmingCharacters(in: .whitespacesAndNewlines),
+                 projectId: draft.projectId, taskId: draft.taskId, tagIds: draft.tagIds, billable: draft.billable,
+                 start: start, lastActivity: now())
+    }
+
+    /// "Parar": o fim é agora (arredondado para cima) e a entrada fechada sobe para o Clockify.
+    public func stopTimer(id: UUID) async {
+        guard let timer = state.timers.first(where: { $0.id == id }) else { return }
+        let activity = recentActivity()
+        finish(timer, end: now(), stoppedAt: now(), activity: activity)
+        refreshChatCounts(activity)
+        guard let ws = state.config.workspaceId else { return }
+        busy = true
+        defer { busy = false }
+        if await flushPending(ws), state.pending.isEmpty, messageIsTransient { message = nil }
+        await refreshUsage()
+    }
+
+    /// Edita um timer em andamento (nome, projeto, task, etiquetas). Só local.
+    public func updateTimer(id: UUID, _ change: (inout LocalTimer) -> Void) {
+        guard let i = state.timers.firstIndex(where: { $0.id == id }) else { return }
+        change(&state.timers[i])
+    }
+
+    /// Chats que já receberam prompt durante o timer.
+    public func liveChatCount(_ timer: LocalTimer) -> Int { chatCounts[timer.id] ?? 0 }
+
+    /// Entradas de timers já parados que ainda não subiram para o Clockify.
+    public var waiting: [CKEntryDraft] { state.pending.filter { $0.kind == .create }.map(\.draft) }
+
+    public func dismissCutNotice() { state.cutNotice = nil }
+
+    /// Reenvia uma entrada que o Clockify recusou (depois de o usuário corrigir a causa no site, por exemplo).
+    public func retryRejected(id: UUID) async {
+        guard let ws = state.config.workspaceId, let write = state.rejected.first(where: { $0.id == id }) else { return }
+        state.rejected.removeAll { $0.id == id }
+        state.pending.append(write)
+        if state.rejected.isEmpty { message = nil }
+        busy = true
+        defer { busy = false }
+        await flushPending(ws)
+        await refreshUsage()
+    }
+
+    public func discardRejected(id: UUID) {
+        state.rejected.removeAll { $0.id == id }
+        if state.rejected.isEmpty, !messageIsTransient { message = nil }
     }
 
     /// Salva (ou lança, com `entryId == nil`) uma entrada pelo app: grade de 15 min e divisão por faixas.
@@ -433,10 +469,6 @@ public final class ClockifyStore: ObservableObject {
                 entry = CKTimeEntry(id: entryId, description: draft.description, projectId: draft.projectId, taskId: draft.taskId,
                                     tagIds: draft.tagIds, billable: draft.billable, timeInterval: CKInterval(start: draft.start, end: end))
                 if self.running?.id == entryId { self.running = nil }
-                if let i = self.state.autoEntries.firstIndex(where: { $0.id == entryId }), self.state.autoEntries[i].running {
-                    self.state.autoEntries[i].running = false
-                    self.state.cursors[self.state.autoEntries[i].task] = end
-                }
             } else {
                 // Lançamento: cria já encaixado e dividido.
                 let windows = draft.projectId.flatMap { self.state.config.windows[$0] } ?? []
@@ -464,16 +496,12 @@ public final class ClockifyStore: ObservableObject {
             try await self.api.delete(workspace: ws, id: entryId, priority: .user)
             self.state.weekEntries.removeAll { $0.id == entryId }
             if self.running?.id == entryId { self.running = nil }
-            if let auto = self.isAuto(entryId) {
-                self.state.autoEntries.removeAll { $0.id == entryId }
-                self.state.cursors[auto.task] = self.now()
-            }
         }
     }
 
     public func continueEntry(_ entry: CKTimeEntry) async {
         var d = CKEntryDraft(entry: entry)
-        d.start = now()
+        d.description = stripChatSuffix(d.description)
         d.end = nil
         await startTimer(d)
     }
@@ -492,7 +520,7 @@ public final class ClockifyStore: ObservableObject {
         defer { Task { await self.refreshUsage() } }
         do {
             try await work()
-            if state.pending.isEmpty { message = nil }
+            if state.pending.isEmpty, messageIsTransient { message = nil }
         } catch {
             report(error)
         }

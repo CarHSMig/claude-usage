@@ -161,6 +161,17 @@ enum DemoShots {
             }
             _ = await clockify.testConnection()
             await clockify.refreshEntries(force: true)
+            // Dois timers em andamento, um por projeto, com chats operando em cada um.
+            db.setProject("usage-tokens", forCwd: "/demo/usage-tokens")
+            for (cwd, session) in [("/demo/proteo", "s9"), ("/demo/proteo", "s10"), ("/demo/usage-tokens", "s11")] {
+                db.insertEvents([HookEvent(ts: Date(), event: "UserPromptSubmit", sessionId: session, cwd: cwd,
+                                           transcriptPath: nil, toolName: nil, notificationType: nil, branch: "main")],
+                                account: "proteo")
+            }
+            await clockify.startTimer(CKEntryDraft(start: Date(), end: nil, description: "Ajuste do relatório de horas",
+                                                   projectId: "p1", taskId: nil, tagIds: [], billable: false))
+            await clockify.startTimer(CKEntryDraft(start: Date(), end: nil, description: "Aviso de nova task",
+                                                   projectId: "p2", taskId: nil, tagIds: [], billable: false))
             await clockify.tick()
             try? await Task.sleep(for: .seconds(1.5))
             try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
@@ -181,8 +192,13 @@ enum DemoShots {
                 try? rep.representation(using: .png, properties: [:])?.write(to: output.appendingPathComponent("\(name).png"))
                 print("salvo \(name).png \(Int(size.width))x\(Int(size.height))")
             }
-            // Peças do Clockify fora da janela: a seção dos Ajustes e o estado sem conta.
+            // O aviso de retomada precisa de um timer já parado no projeto.
+            if let timer = clockify.state.timers.first(where: { $0.repo == "proteo" }) { await clockify.stopTimer(id: timer.id) }
+            clockify.muteRepo("pessoal")
+            // Peças do Clockify fora da janela: os avisos, a seção dos Ajustes e o estado sem conta.
             for (name, dark, view) in [
+                ("aviso-nova-task", true, AnyView(TimerPromptCard(clockify: clockify, prompt: TimerPrompt(repo: "usage-tokens", branch: "feat/aviso-clockify", promptAt: Date())))),
+                ("aviso-retomada", false, AnyView(TimerPromptCard(clockify: clockify, prompt: TimerPrompt(repo: "proteo", branch: "main", promptAt: Date())))),
                 ("ajustes-clockify", true, AnyView(VStack(alignment: .leading, spacing: 18) {
                     ClockifySettingsGroup(clockify: clockify, hooksActive: true, activateHooks: {})
                 })),

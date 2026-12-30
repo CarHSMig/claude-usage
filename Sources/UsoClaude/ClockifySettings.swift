@@ -137,22 +137,28 @@ struct ClockifySettingsGroup: View {
 
     @ViewBuilder private var autoRows: some View {
         PanelRow {
-            SettingsLabel(title: "Iniciar timer sozinho ao trabalhar com o Claude",
-                          detail: hooksActive ? "Só quando nada estiver rodando; a descrição é a branch"
+            SettingsLabel(title: "Perguntar ao começar a trabalhar",
+                          detail: hooksActive ? "Um aviso no canto da tela; nada é marcado sem você confirmar"
                                               : "Precisa do registro de horas (hooks) ativo")
             if !hooksActive {
                 PlainButton(title: "Ativar hooks", primary: false, action: activateHooks)
             }
-            Toggle("", isOn: Binding(get: { config.autoStart }, set: { on in clockify.updateConfig { $0.autoStart = on } }))
+            Toggle("", isOn: Binding(get: { config.askOnPrompt }, set: { on in clockify.updateConfig { $0.askOnPrompt = on } }))
                 .toggleStyle(.switch).labelsHidden().controlSize(.small)
         }
         PanelRow {
-            SettingsLabel(title: "Parar depois de", detail: "Sem atividade do Claude na tarefa; o fim fica na última atividade")
+            SettingsLabel(title: "Parar depois de", detail: "Sem atividade do Claude no projeto; o fim fica na última atividade")
             Stepper(value: Binding(get: { config.idleLimit }, set: { v in clockify.updateConfig { $0.idleLimit = v } }),
-                    in: 1800...14400, step: 900) {
+                    in: 900...14400, step: 900) {
                 Text(formatHoursShort(config.idleLimit)).font(.system(size: 12.5, weight: .medium).monospacedDigit())
             }
             .controlSize(.small).fixedSize()
+        }
+        ForEach(config.mutedRepos, id: \.self) { repo in
+            PanelRow {
+                SettingsLabel(title: repo, detail: "Sem aviso neste projeto")
+                PlainButton(title: "Voltar a perguntar", primary: false) { clockify.unmuteRepo(repo) }
+            }
         }
     }
 
@@ -163,7 +169,7 @@ struct ClockifySettingsGroup: View {
         PanelRow {
             SettingsLabel(title: "Repositório → projeto",
                           detail: repos.isEmpty ? "Os repositórios aparecem aqui depois do primeiro uso do Claude neles"
-                                                : "Projeto usado quando o timer inicia sozinho naquele repositório")
+                                                : "Projeto sugerido no aviso de nova task daquele repositório")
         }
         ForEach(repos, id: \.self) { repo in
             PanelRow {
