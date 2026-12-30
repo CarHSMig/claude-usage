@@ -22,9 +22,20 @@ mkdir -p "$APPEX/Contents/MacOS"
 xcrun swiftc -O -parse-as-library -target "$(uname -m)-apple-macos14.0" -sdk "$(xcrun --show-sdk-path)" \
     Widget/UsoClaudeWidget.swift -o "$APPEX/Contents/MacOS/UsoClaudeWidget"
 cp Widget/Info.plist "$APPEX/Contents/Info.plist"
-codesign --force -s - --entitlements Widget/Widget.entitlements "$APPEX"
+# Assinatura: com uma identidade estável (certificado de assinatura de código no Keychain), o macOS reconhece o app
+# entre uma compilação e outra e o "Sempre permitir" do Keychain continua valendo. Sem ela a assinatura é ad-hoc,
+# que muda a cada compilação e faz o Keychain pedir a senha de novo (chave do Clockify, por exemplo).
+# Escolha: variável USO_CLAUDE_SIGN_IDENTITY, senão um certificado chamado "Uso Claude Dev", senão ad-hoc ("-").
+SIGN_ID="${USO_CLAUDE_SIGN_IDENTITY:-}"
+if [[ -z "$SIGN_ID" ]] && security find-identity -p codesigning 2>/dev/null | grep -q '"Uso Claude Dev"'; then
+    SIGN_ID="Uso Claude Dev"
+fi
+SIGN_ID="${SIGN_ID:--}"
+[[ "$SIGN_ID" == "-" ]] && echo "Assinatura ad-hoc: o Keychain vai pedir a senha de novo depois desta compilação."
 
-codesign --force -s - "$APP"
+codesign --force -s "$SIGN_ID" --entitlements Widget/Widget.entitlements "$APPEX"
+
+codesign --force -s "$SIGN_ID" "$APP"
 echo "App gerado em: $APP"
 
 if [[ "${1:-}" == "--install" ]]; then
