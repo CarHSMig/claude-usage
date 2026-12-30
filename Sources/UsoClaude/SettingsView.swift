@@ -50,6 +50,7 @@ struct SettingsView: View {
                 hoursGroup
                 ClockifySettingsGroup(clockify: clockify, hooksActive: hours.allHooksActive,
                                       activateHooks: { actions.setHooks(true) })
+                ClaudeAPISettingsGroup()
                 shortcutsGroup
                 windowGroup
             }

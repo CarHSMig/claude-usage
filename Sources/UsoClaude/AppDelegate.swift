@@ -23,9 +23,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         let gate = BudgetGate(budget: saved ?? RequestBudget()) { budget in
             if let data = try? JSONEncoder().encode(budget) { try? data.write(to: budgetURL, options: .atomic) }
         }
-        let client = ClockifyClient(key: { KeychainSecret.read() }, budget: gate)
+        let client = ClockifyClient(key: { KeychainSecret.clockify.read() }, budget: gate)
         return ClockifyStore(db: AppDelegate.hoursDB, api: client, stateURL: DataPaths.root.appendingPathComponent("clockify.json"),
-                             hasKey: { KeychainSecret.read() != nil }, budget: gate)
+                             hasKey: { KeychainSecret.clockify.read() != nil }, budget: gate)
     }()
     private let notes = NotesStore(db: (try? NotesDB(url: DataPaths.database))
         ?? (try! NotesDB(url: FileManager.default.temporaryDirectory.appendingPathComponent("usoclaude-fallback.sqlite"))))

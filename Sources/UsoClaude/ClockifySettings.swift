@@ -87,7 +87,7 @@ struct ClockifySettingsGroup: View {
                 SettingsLabel(title: "Conectado como \(config.userName ?? "—")",
                               detail: "Chave da API guardada no Keychain")
                 PlainButton(title: "Remover chave", primary: false, destructive: true) {
-                    KeychainSecret.delete()
+                    KeychainSecret.clockify.delete()
                     clockify.disconnect()
                     status = nil
                 }
@@ -104,7 +104,7 @@ struct ClockifySettingsGroup: View {
 
     private func connect() {
         let key = keyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        do { try KeychainSecret.save(key) } catch {
+        do { try KeychainSecret.clockify.save(key) } catch {
             status = "Não foi possível guardar a chave no Keychain"
             return
         }
@@ -115,7 +115,7 @@ struct ClockifySettingsGroup: View {
                 status = nil
             case .failure:
                 status = clockify.message ?? "Não foi possível conectar"
-                KeychainSecret.delete()
+                KeychainSecret.clockify.delete()
             }
         }
     }
