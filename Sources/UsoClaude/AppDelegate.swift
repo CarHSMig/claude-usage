@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     private var alertsSubscription: AnyCancellable?
     private static let notifiedKey = "limitAlertsNotified"
     private let store = UsageStore(accounts: Account.all, source: LiveUsageSource())
+    private let antigravity = AntigravityStore(source: LiveAntigravityUsageSource())
     private static let hoursDB = (try? HoursDB(url: DataPaths.database))
         ?? (try! HoursDB(url: FileManager.default.temporaryDirectory.appendingPathComponent("usoclaude-fallback.sqlite")))
     private let hours = HoursStore(accounts: Account.all, db: AppDelegate.hoursDB, eventsDir: DataPaths.eventsDir)
@@ -41,6 +42,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         store.refreshInterval = prefs.refreshInterval
         panel = FloatingPanel()
         let actions = WindowActions(
+        antigravity.refreshInterval = prefs.refreshInterval
+        store.onFullRefresh = { [weak self] now in
+            guard let self, self.prefs.showAntigravity else { return }
+            Task { await self.antigravity.refresh(now: now) }
+        }
             togglePin: { [weak self] in self?.panel.isPinned.toggle() },
             activateHooks: { [weak self] in self?.confirmHooks(active: true) },
             settings: SettingsActions(
@@ -49,7 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                 sendTestAlert: { [weak self] in self?.sendTestAlert() },
                 resetZoom: { [weak self] in self?.panel.resetZoom() },
                 togglePin: { [weak self] in self?.panel.isPinned.toggle() }))
-        panel.setContent(RootView(store: store, hours: hours, notes: notes, prefs: prefs, pin: panel.pin, clockify: clockify, actions: actions))
+        panel.setContent(RootView(store: store, antigravity: antigravity, hours: hours, notes: notes, prefs: prefs, pin: panel.pin, clockify: clockify, actions: actions))
         panel.restoreOrigin()
         panel.orderFrontRegardless()
         dockIcon = DockIcon(store: store)
@@ -98,7 +104,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             }
             .store(in: &subscriptions)
         prefs.$globalHotKey.sink { [weak self] on in DispatchQueue.main.async { self?.applyHotKey(on) } }.store(in: &subscriptions)
-        prefs.$refreshInterval.dropFirst().sink { [weak self] in self?.store.refreshInterval = $0 }.store(in: &subscriptions)
+        prefs.$refreshInterval.dropFirst().sink { [weak self] interval in
+            self?.store.refreshInterval = interval
+            self?.antigravity.refreshInterval = interval
+        }.store(in: &subscriptions)
+        prefs.$showAntigravity.dropFirst().filter { $0 }.sink { [weak self] _ in
+            Task { await self?.antigravity.refresh() }
+        }.store(in: &subscriptions)
 
         if let warning = Account.loaded.warning { explainAccountsFile(warning) }
         store.start()

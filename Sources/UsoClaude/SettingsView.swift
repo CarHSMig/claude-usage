@@ -44,6 +44,7 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 accountsGroup
+                antigravityGroup
                 projectsGroup
                 alertsGroup
                 hoursGroup
@@ -200,6 +201,17 @@ struct SettingsView: View {
     }
 
     // MARK: Projetos
+    // MARK: Antigravity
+
+    private var antigravityGroup: some View {
+        group("Antigravity") {
+            PanelRow(first: true) {
+                label("Mostrar Antigravity", "Cotas dos modelos na Visão geral, lidas pelo comando agy usage")
+                Toggle("", isOn: $prefs.showAntigravity).toggleStyle(.switch).labelsHidden().controlSize(.small)
+            }
+        }
+    }
+
 
     private var projectsGroup: some View {
         group("Projetos", footer: hours.listProjects.isEmpty ? "Os projetos aparecem aqui quando houver horas no período aberto em Horas."

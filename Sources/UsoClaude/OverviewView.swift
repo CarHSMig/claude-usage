@@ -6,6 +6,7 @@ struct OverviewView: View {
     @Environment(\.palette) private var palette
     @Environment(\.variant) private var variant
     @ObservedObject var store: UsageStore
+    @ObservedObject var antigravity: AntigravityStore
     @ObservedObject var hours: HoursStore
     @ObservedObject var notes: NotesStore
     @ObservedObject var prefs: Preferences
@@ -18,6 +19,10 @@ struct OverviewView: View {
                 if !compact { mismatchNotice }
                 ForEach(store.columns, id: \.first!.label) { group in
                     AccountCard(store: store, prefs: prefs, group: group, now: context.date, compact: compact)
+                }
+                if prefs.showAntigravity {
+                    AntigravitySection(antigravity: antigravity, prefs: prefs, now: context.date, compact: compact)
+                        .padding(.top, compact ? 2 : 4)
                 }
                 if !compact { stats.padding(.top, 4) }
             }

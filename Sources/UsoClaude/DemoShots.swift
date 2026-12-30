@@ -38,6 +38,11 @@ enum DemoShots {
         func identity(token: String) async -> AccountIdentity? { identities[token] }
     }
 
+    private struct DemoAntigravitySource: AntigravityUsageSource {
+        let groups: [AntigravityGroup]
+        func fetch() async throws -> [AntigravityGroup] { groups }
+    }
+
     static func run(output: URL) {
         let now = Date()
         func usage(_ session: Double, _ weekly: Double, sessionIn: Double, weeklyIn: Double) -> Usage {
@@ -56,6 +61,24 @@ enum DemoShots {
                          "proteo": AccountIdentity(uuid: "2", email: "voce@empresa.com.br", plan: "Max"),
                          "estudos": AccountIdentity(uuid: "3", email: "voce@estudos.dev", plan: "Pro")])
         let store = UsageStore(accounts: accounts, source: source)
+        let antigravity = AntigravityStore(
+            source: DemoAntigravitySource(groups: [
+                AntigravityGroup(
+                    name: "Gemini Models",
+                    models: ["Gemini 4 Neon", "Gemini 4 Carbon", "Gemini 3.1 Pro"],
+                    usage: usage(18, 73, sessionIn: 215, weeklyIn: 5 * 1440 + 1140)
+                ),
+                AntigravityGroup(
+                    name: "Claude and GPT models",
+                    models: ["Claude Opus 5.5", "Claude Sonnet 5.5"],
+                    usage: Usage(
+                        session: LimitWindow(utilization: 0, resetsAt: nil),
+                        weekly: LimitWindow(utilization: 84, resetsAt: now.addingTimeInterval((5 * 1440 + 1200) * 60))
+                    )
+                ),
+            ]),
+            cacheURL: nil
+        )
 
         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("usoclaude-demo-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
@@ -108,7 +131,7 @@ enum DemoShots {
                               backing: .buffered, defer: false)
         window.isOpaque = false
         window.backgroundColor = .clear
-        let host = NSHostingView(rootView: RootView(store: store, hours: hours, notes: notes, prefs: prefs, pin: pin, clockify: clockify, actions: noop))
+        let host = NSHostingView(rootView: RootView(store: store, antigravity: antigravity, hours: hours, notes: notes, prefs: prefs, pin: pin, clockify: clockify, actions: noop))
         window.contentView = host
         window.orderFrontRegardless()
 
@@ -128,6 +151,7 @@ enum DemoShots {
         Task { @MainActor in
             await store.refresh(now: Date().addingTimeInterval(-15 * 60))
             await store.refresh()
+            await antigravity.refresh()
             hours.start()
             clockify.updateConfig {
                 $0.enabledSince = day

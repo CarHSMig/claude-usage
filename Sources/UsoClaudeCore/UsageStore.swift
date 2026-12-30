@@ -47,6 +47,8 @@ public final class UsageStore: ObservableObject {
     public var refreshInterval: TimeInterval = 150 {
         didSet { if timer != nil, refreshInterval != oldValue { scheduleTimer() } }
     }
+    /// Chamado a cada ciclo completo de atualização (início, timer e "Atualizar agora"), para sincronizar fontes secundárias.
+    public var onFullRefresh: (@MainActor (Date) -> Void)?
     private static let clickDebounce: TimeInterval = 10
     private static let accountClickDebounce: TimeInterval = 5
     private static let backoffBase: TimeInterval = 300
@@ -86,6 +88,7 @@ public final class UsageStore: ObservableObject {
     /// Se já houver uma atualização em andamento, espera por ela em vez de começar outra,
     /// para um resultado antigo nunca sobrescrever um mais novo.
     public func refresh(now: Date = Date()) async {
+        onFullRefresh?(now)
         await run(accounts, now: now)
     }
 

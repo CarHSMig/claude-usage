@@ -38,6 +38,8 @@ final class Preferences: ObservableObject {
     }
     @Published var page: Page { didSet { defaults.set(page.rawValue, forKey: "ui.page") } }
     @Published var compact: Bool { didSet { defaults.set(compact, forKey: "ui.compact") } }
+    /// Mostra a seção do Antigravity na Visão geral (ligado por padrão).
+    @Published var showAntigravity: Bool { didSet { defaults.set(showAntigravity, forKey: "ui.showAntigravity") } }
     /// % em que o aviso dispara e a barra fica âmbar.
     @Published var alertThreshold: Double { didSet { defaults.set(alertThreshold, forKey: "alerts.threshold") } }
     @Published var notifyRenewals: Bool { didSet { defaults.set(notifyRenewals, forKey: "alerts.renewals") } }
@@ -66,6 +68,7 @@ final class Preferences: ObservableObject {
         appearance = AppearancePref(rawValue: defaults.string(forKey: "ui.appearance") ?? "") ?? .system
         page = Page(rawValue: defaults.string(forKey: "ui.page") ?? "") ?? .overview
         compact = defaults.bool(forKey: "ui.compact")
+        showAntigravity = defaults.object(forKey: "ui.showAntigravity") as? Bool ?? true
         let threshold = defaults.double(forKey: "alerts.threshold")
         alertThreshold = threshold > 0 ? threshold : 80
         notifyRenewals = defaults.object(forKey: "alerts.renewals") as? Bool ?? true

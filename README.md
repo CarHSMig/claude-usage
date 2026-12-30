@@ -10,6 +10,7 @@ Feito para quem alterna entre uma ou mais contas do Claude Code (por exemplo, pe
 
 - **Qual conta usar, numa frase.** O topo da Visão geral diz qual conta usar agora e avisa se alguma vai esgotar a sessão ("proteo deve esgotar por volta de 15:05. Use claude, com 62% livres"). A conta prevista para esgotar antes de renovar não é indicada.
 - **Limites das contas.** Cada conta mostra a sessão (5 h) e a semana em barras finas, com a marca do limite de aviso, o horário de renovação e uma trilha da sessão. Âmbar acima do limite de aviso, vermelho a partir de 90%.
+- **Cotas do Antigravity.** Seção opcional na Visão geral (ligada por padrão em Ajustes) com um cartão por grupo de modelos ("Gemini Models", "Claude and GPT models"), mostrando sessão (5 h) e semana lidas pelo comando `agy usage --json` no mesmo ciclo de atualização.
 - **Previsão de consumo.** Com o ritmo da última hora, a barra hachura em vermelho o que ainda vai ser consumido e mostra "Esgota ~16:20". Aparece depois de uns 10 minutos de leituras.
 - **Dois estilos e modo compacto.** Grafite (barra lateral, cores por conta) ou Relatório (abas, preto e branco, números monoespaçados), em tema claro ou escuro; o modo compacto (300 pt) mostra só as contas, para deixar fixo num canto.
 - **Barra de menus e Dock.** Ao lado do ícone, quanto resta da conta indicada ("62%"); o menu lista o uso de cada conta. O ícone do Dock mostra a conta indicada ao vivo.

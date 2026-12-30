@@ -12,6 +12,7 @@ struct WindowActions {
 struct RootView: View {
     @Environment(\.colorScheme) private var scheme
     @ObservedObject var store: UsageStore
+    @ObservedObject var antigravity: AntigravityStore
     @ObservedObject var hours: HoursStore
     @ObservedObject var notes: NotesStore
     @ObservedObject var prefs: Preferences
@@ -51,7 +52,7 @@ struct RootView: View {
 
     @ViewBuilder func page(_ page: Page) -> some View {
         switch page {
-        case .overview: OverviewView(store: store, hours: hours, notes: notes, prefs: prefs)
+        case .overview: OverviewView(store: store, antigravity: antigravity, hours: hours, notes: notes, prefs: prefs)
         case .hours: HoursView(hours: hours, prefs: prefs, notes: notes, onActivateHooks: actions.activateHooks)
         case .notes: NotesView(notes: notes, hours: hours)
         case .clockify: ClockifyView(clockify: clockify, prefs: prefs)
@@ -254,7 +255,7 @@ private struct CompactLayout: View {
             }
             .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 6)
             Rectangle().fill(palette.line).frame(height: 1)
-            OverviewView(store: root.store, hours: root.hours, notes: root.notes, prefs: root.prefs, compact: true)
+            OverviewView(store: root.store, antigravity: root.antigravity, hours: root.hours, notes: root.notes, prefs: root.prefs, compact: true)
                 .padding(10)
         }
         .frame(width: 300)
